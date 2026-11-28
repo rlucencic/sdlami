@@ -106,3 +106,8 @@ bool rom_store_load_extension(kick_t kick, uint8_t *buf)
 {
     return rom_store_has_extension(kick) && from_folder(kick, true, buf);
 }
+
+const char *rom_store_source(void)
+{
+    return "the data folder";
+}
