@@ -49,7 +49,8 @@ It belongs to the SDL desktop family of the ESP32 emulators:
 [sdlarc](https://github.com/rlucencic/sdlarc) (Acorn Archimedes),
 [sdlql](https://github.com/rlucencic/sdlql) (Sinclair QL),
 [sdlelectron](https://github.com/rlucencic/sdlelectron) (Acorn Electron),
-[sdloric](https://github.com/rlucencic/sdloric) (Oric Atmos).
+[sdloric](https://github.com/rlucencic/sdloric) (Oric Atmos),
+[sdlcoupe](https://github.com/rlucencic/sdlcoupe) (SAM Coupé).
 
 ## Features
 
