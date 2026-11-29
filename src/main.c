@@ -519,8 +519,8 @@ static bool disk_accepts(int drive, const char *name)
 {
     bool hd = drive >= AMIGA_FLOPPIES;
     if (has_ext(name, ".rp9")) {
-        char path[200];
-        snprintf(path, sizeof(path), "%s/%s", disks_folder(), name);
+        char path[1400];
+        disks_path(path, sizeof(path), name);     /* (a name from the command line is a path) */
         return amiga_rp9_hard_disk(path) == hd;
     }
     return has_ext(name, ".hdf") == hd;
