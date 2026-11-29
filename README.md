@@ -48,7 +48,8 @@ It belongs to the SDL desktop family of the ESP32 emulators:
 [sdlmac3](https://github.com/rlucencic/sdlmac3) (Macintosh LC II and LC III),
 [sdlarc](https://github.com/rlucencic/sdlarc) (Acorn Archimedes),
 [sdlql](https://github.com/rlucencic/sdlql) (Sinclair QL),
-[sdlelectron](https://github.com/rlucencic/sdlelectron) (Acorn Electron).
+[sdlelectron](https://github.com/rlucencic/sdlelectron) (Acorn Electron),
+[sdloric](https://github.com/rlucencic/sdloric) (Oric Atmos).
 
 ## Features
 
