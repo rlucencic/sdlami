@@ -151,7 +151,8 @@ static bool halted(void)
  * Keys by position (a US/UK keyboard onto the Amiga's): F11 is Help, the
  * Windows/Command keys are the Amiga keys, Caps Lock toggles as the
  * Amiga's does. F12 makes the cursor keys and the numeric keypad (8 4 6 2,
- * 0 fire) the joystick in port 2, Alt its fire button.
+ * 0 fire) the joystick in port 2, Alt its fire button. Gamepads (the
+ * runtime's) are that joystick too (A fire, B the second button).
  */
 #define K(code)     ((code) | 0x80)
 static const uint8_t usage_to_amiga[0x68] = {
@@ -212,7 +213,27 @@ static const uint8_t modifier_to_amiga[8] = { 0x63, 0x60, 0x64, 0x66, 0x63, 0x61
 static uint8_t s_modifiers;
 static bool s_caps;
 static bool s_joy_keys;             /* F12: cursor keys and keypad are the joystick */
-static uint8_t s_joy_bits;
+static uint8_t s_joy_bits, s_joy_gamepads[EMU_PADS];
+
+static void joystick_update(void)
+{
+    uint8_t b = s_joy_bits;
+    for (int i = 0; i < EMU_PADS; i++) {
+        b |= s_joy_gamepads[i];
+    }
+    amiga_joystick(b);
+}
+
+static void gamepad(int pad, const emu_pad_t *p)
+{
+    s_joy_gamepads[pad] = (uint8_t)((p->buttons & EMU_PAD_UP ? AMIGA_JOY_UP : 0) |
+                                    (p->buttons & EMU_PAD_DOWN ? AMIGA_JOY_DOWN : 0) |
+                                    (p->buttons & EMU_PAD_LEFT ? AMIGA_JOY_LEFT : 0) |
+                                    (p->buttons & EMU_PAD_RIGHT ? AMIGA_JOY_RIGHT : 0) |
+                                    (p->buttons & EMU_PAD_FIRE ? AMIGA_JOY_FIRE : 0) |
+                                    (p->buttons & EMU_PAD_FIRE2 ? AMIGA_JOY_FIRE2 : 0));
+    joystick_update();
+}
 
 static bool joystick_key(uint8_t usage, bool pressed)
 {
@@ -230,7 +251,7 @@ static bool joystick_key(uint8_t usage, bool pressed)
     default: return false;
     }
     s_joy_bits = pressed ? s_joy_bits | b : s_joy_bits & ~b;
-    amiga_joystick(s_joy_bits);
+    joystick_update();
     return true;
 }
 
@@ -241,7 +262,7 @@ static void hid_key(uint8_t usage, bool pressed)
         if (s_joy_keys && (bit == 2 || bit == 6)) {
             /* Alt is fire while the keys are the joystick */
             s_joy_bits = pressed ? s_joy_bits | AMIGA_JOY_FIRE : s_joy_bits & ~AMIGA_JOY_FIRE;
-            amiga_joystick(s_joy_bits);
+            joystick_update();
             return;
         }
         uint8_t code = modifier_to_amiga[bit];
@@ -261,7 +282,7 @@ static void hid_key(uint8_t usage, bool pressed)
         if (pressed) {
             s_joy_keys = !s_joy_keys;
             s_joy_bits = 0;
-            amiga_joystick(0);
+            joystick_update();
             EMU_LOGI(TAG, "cursor keys and keypad: %s", s_joy_keys ? "joystick" : "keys");
         }
         return;
@@ -1021,7 +1042,8 @@ static void status_rows(emu_json_t *j)
     emu_json_row(j, "Sound", text);
 
     snprintf(text, sizeof(text), "By position; F11 Help, Windows keys Amiga; Caps Lock %s; F12: joystick keys "
-             "(cursor keys, keypad, Alt fire) %s", s_caps ? "on" : "off", s_joy_keys ? "on" : "off");
+             "(cursor keys, keypad, Alt fire) %s; gamepads the joystick in port 2", s_caps ? "on" : "off",
+             s_joy_keys ? "on" : "off");
     emu_json_row(j, "Keyboard", text);
 
     /* Expansions: our hard disk board (Zorro II, autoconfig's; the fast
@@ -1199,6 +1221,7 @@ static const emu_machine_t machine = {
     .hid_key = hid_key,
     .hid_mouse = hid_mouse,
     .touchpad = touchpad,
+    .gamepad = gamepad,
     .choices = choices,
     .choice_count = CHOICES,
     .choice_names = choice_names,

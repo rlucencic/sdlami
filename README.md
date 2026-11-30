@@ -171,7 +171,7 @@ free.
 | Insert an image | The setup screen's **Disks** page, drop it on the window or the web page, or name it on the command line: `build/sdlami game.adf` |
 | Start straight into the machine | `build/sdlami -S`, with the setup screen's rows as `--choice`: `build/sdlami -S --choice Model=A1200 --choice Kickstart=3.1` |
 | Show the window on another computer | Log in with `ssh -C -Y <the Pi>` and start it there: fine for still pictures; games want the Pi's own monitor |
-| Use a joystick | F12 makes the cursor keys and the keypad the joystick in port 2, Alt fire |
+| Use a joystick | A gamepad (the d-pad or the left stick, A fire, B the second button; Start Return, Back Space), or F12: the cursor keys and the keypad the joystick in port 2, Alt fire |
 | Play an Amiga Forever game | Its `.rp9` into DF0: (into DH0: if it has a hard disk); the same package again: its next disk |
 | Make a blank disk | Web page: **New blank disk** (880 KB, or a 20, 50 or 100 MB hard disk to format on the Amiga) |
 
