@@ -6,7 +6,7 @@
 # The Amiga itself is esp32ami's (../esp32ami/components/amiga, platform
 # independent), the runtime sdlemu's (../sdlemu), the 68000 and the
 # 68EC020 (Musashi) esp32emu's (../esp32emu): all four cloned side by side.
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(sdlami C)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -19,7 +19,6 @@ if(NOT EXISTS "${ESP32AMI_DIR}/components/amiga/include/amiga.h")
 endif()
 
 add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../sdlemu" sdlemu)
-find_package(ZLIB REQUIRED)         # RP9 packages (the boards use miniz)
 
 file(GLOB AMI_SOURCES CONFIGURE_DEPENDS "${ESP32AMI_DIR}/components/amiga/*.c")
 add_executable(sdlami
@@ -41,7 +40,9 @@ target_compile_definitions(sdlami PRIVATE M68K_RUNTIME M68K_NO_BUS_ERRORS M68K_P
 sdlemu_add_cores(sdlami musashi)
 # The web page's converters: DMS archives and gzipped images unpacked in the browser
 sdlemu_embed(sdlami "${ESP32AMI_DIR}/main/web/amifiles.js" amifiles_js)
-target_link_libraries(sdlami PRIVATE sdlemu ZLIB::ZLIB)
-target_compile_options(sdlami PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-unused-result)
+target_link_libraries(sdlami PRIVATE sdlemu)
+sdlemu_runtime_dlls(sdlami)
+sdlemu_zlib(sdlami)
+sdlemu_warnings(sdlami -Wno-unused-result)
 
 install(TARGETS sdlami)

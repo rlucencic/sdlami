@@ -131,7 +131,8 @@ It belongs to the SDL desktop family of the ESP32 emulators:
 
 ### 1. What you need
 
-- 64-bit Linux (including Raspberry Pi 5) or Apple Silicon macOS with SDL 3.2 or newer. See [desktop build dependencies](https://github.com/rlucencic/sdlemu#building).
+- 64-bit Linux (including Raspberry Pi 5), Apple Silicon macOS, or Windows x64 or ARM64
+  (Visual Studio's C compiler) with SDL 3.4 or newer. See [desktop build dependencies](https://github.com/rlucencic/sdlemu#building).
 - [esp32emu](https://github.com/rlucencic/esp32emu), [sdlemu](https://github.com/rlucencic/sdlemu)
   and [esp32ami](https://github.com/rlucencic/esp32ami), cloned next to this project
 - The ROMs (below)
