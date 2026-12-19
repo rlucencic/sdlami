@@ -116,14 +116,16 @@ static bool start(void)
                 s_cfg.z3_fast_size = 0;
             }
         }
-        s_cfg.cpu_mhz = 25;
-        s_cfg.fpu = settings.model == AMIGA_A3000 ? 2 : 0;  /* A3000: 68882; A4000: built-in 68040 FPU */
+        s_cfg.cpu_mhz = (settings.model == AMIGA_A3000 && settings.cpu == 1) ? 16 : 25;
+        s_cfg.fpu = settings.model == AMIGA_A3000 ? (settings.cpu == 1 ? 1 : 2) : 0;
+        s_cfg.cpu_type = (settings.model == AMIGA_A4000 && settings.cpu == 1) ? 1 : 0;
     } else {
         s_cfg.fast_size = settings.fast_kb * 1024u;
         s_cfg.mb_fast_size = 0;
         s_cfg.z3_fast_size = 0;
         s_cfg.cpu_mhz = 0;
         s_cfg.fpu = 0;
+        s_cfg.cpu_type = 0;
     }
     s_cfg.ecs = settings.model >= AMIGA_A600 || settings.chip_kb > 512 || settings.kick == KICK_204;
     s_cfg.ntsc = settings.ntsc;
@@ -352,9 +354,13 @@ static void touchpad(int dx, int dy, uint8_t buttons)
 
 /* ---- Setup screen choices ---- */
 
-enum { CHOICE_MODEL, CHOICE_KICK, CHOICE_CHIP, CHOICE_SLOW, CHOICE_FAST, CHOICE_Z3, CHOICE_VIDEO, CHOICES };
+enum { CHOICE_MODEL, CHOICE_CPU, CHOICE_KICK, CHOICE_CHIP, CHOICE_SLOW, CHOICE_FAST, CHOICE_Z3, CHOICE_VIDEO, CHOICES };
 
 static const char *const model_names[] = { "A500", "A2000", "A600", "A1200", "A3000", "A4000", "" };
+static const char *const cpu_names_68000[] = { "68000\n7 MHz", "" };
+static const char *const cpu_names_a1200[] = { "68EC020\n14 MHz", "" };
+static const char *const cpu_names_a3000[] = { "68030 25 MHz\n+ 68882 FPU", "68030 16 MHz\n+ 68881 FPU", "" };
+static const char *const cpu_names_a4000[] = { "68040\n25 MHz", "68EC030\n25 MHz", "" };
 static const char *const kick_names_a500[] = { "1.2", "1.3", "2.04", "3.1", "AROS", "" };
 static const uint8_t kicks_a500[] = { KICK_12, KICK_13, KICK_204, KICK_31, KICK_AROS };
 static const char *const kick_names_a600[] = { "2.05", "3.1", "AROS", "" };
@@ -541,6 +547,19 @@ static void z3_set(int i)
     }
 }
 
+static int cpu_get(void)
+{
+    return cpu32_model() ? settings.cpu : 0;
+}
+
+static void cpu_set(int i)
+{
+    if (cpu32_model() && (i == 0 || i == 1)) {
+        settings.cpu = (uint8_t)i;
+        settings_save();
+    }
+}
+
 static int video_get(void)
 {
     return settings.ntsc;
@@ -556,6 +575,7 @@ static void video_set(int i)
 
 static const emu_choice_t choices[CHOICES] = {
     { "Model", model_names, model_get, model_set, false },
+    { "CPU", cpu_names_68000, cpu_get, cpu_set, false },
     { "Kickstart", kick_names_a500, kick_get, kick_set, false },
     { "Chip RAM", chip_names, chip_get, chip_set, false },
     { "Slow RAM", slow_names, slow_get, slow_set, false },
@@ -568,6 +588,11 @@ static const emu_choice_t choices[CHOICES] = {
 static const char *const *choice_names(int i)
 {
     switch (i) {
+    case CHOICE_CPU:
+        return settings.model == AMIGA_A1200   ? cpu_names_a1200
+               : settings.model == AMIGA_A3000 ? cpu_names_a3000
+               : settings.model == AMIGA_A4000 ? cpu_names_a4000
+                                               : cpu_names_68000;
     case CHOICE_KICK:
         return settings.model == AMIGA_A600    ? kick_names_a600
                : settings.model == AMIGA_A1200 ? kick_names_a1200
@@ -914,7 +939,10 @@ static void status_rows(emu_json_t *j)
 
     /* System: the CPU and its clock (the crystal's: PAL 28.37516 MHz, NTSC 28.63636), RAM */
     int n;
-    if (s_cfg.model == AMIGA_A4000) {
+    if (s_cfg.model == AMIGA_A4000 && s_cfg.cpu_type == 1) {
+        n = snprintf(text, sizeof(text), "%s: a 68EC030 at 25 MHz (cache %s), %u MB chip RAM",
+                     models[s_cfg.model], (c.cacr & 1) ? "on" : "off", (unsigned)(s_cfg.chip_size >> 20));
+    } else if (s_cfg.model == AMIGA_A4000) {
         n = snprintf(text, sizeof(text), "%s: a 68040 at %d MHz (cache %s), %u MB chip RAM",
                      models[s_cfg.model], s_cfg.cpu_mhz ? s_cfg.cpu_mhz : 25,
                      (c.cacr & 0x8000u) ? "on" : "off", (unsigned)(s_cfg.chip_size >> 20));

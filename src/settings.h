@@ -28,7 +28,8 @@ typedef struct {
     uint16_t chip_kb;       /* 512, 1024, 2048 (2 MB: the A600; the A1200's) */
     uint16_t slow_kb;       /* 0 or 512: the A500's and A2000's trapdoor RAM at $C00000 */
     uint16_t fast_kb;       /* 0, 1024 ... 8192 (or 16384 MB fast on A3000) */
-    uint8_t z3_mb;          /* 0, 16, 32, 64: Zorro III fast RAM (A3000) */
+    uint8_t z3_mb;          /* 0, 16, 32, 64: Zorro III fast RAM (A3000/A4000) */
+    uint8_t cpu;            /* A3000: 0 25 MHz + 68882, 1 16 MHz + 68881; A4000: 0 68040, 1 68EC030 */
     uint8_t ntsc;
 } settings_t;
 
