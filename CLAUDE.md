@@ -16,6 +16,7 @@ project is the glue.
 | `src/settings.c` | esp32ami's, over `emu/nvs.h` (section `ami`) |
 | `src/rom_store.c` | A file in `~/sdlemu/amiga/roms/` (`emu_rom_dir()`) of the Kickstart's size and version (AROS's by "AROS ROM"/"AROS EXT"), any name |
 | `CMakeLists.txt` | `sdlemu_embed()` builds in esp32ami's `main/web/amifiles.js` |
+| `TODO.md` | The desktop's own list (esp32ami's `TODO.md` is the core's and the boards'): the A3000 and A4000 (2026-12-19) |
 
 The opcode table copies stay (unlike the Macs' and the ST's): the Amiga
 sizes them with `sizeof(void *)` and rounds the copy's cycle counts for its
