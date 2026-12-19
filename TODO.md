@@ -40,6 +40,15 @@ and AROS, the same machines as on the boards.
      (`DH0: 49M`, 0 errors), SysInfo 4.4 (68030, 68882, MMU, ECS Agnus
      2 MB, ECS Denise, Ramsey `$F`, Gary `$90`, Clock FOUND, 6.66 MIPS),
      AmigaTestKit 1.21, 80 MB total Fast RAM (`avail`: 16 MB motherboard +
-     64 MB Z3), and Pi 5 smoke test `a3000`. Left: **Amiga 4000** (68040 /
-     68EC030, AGA, A4000 IDE, Kickstart 3.0/3.1, and the 53 A4000 demo
-     RP9s).
+     64 MB Z3), and Pi 5 smoke test `a3000`.
+   - **A4000 done (2026-12-19)**: 68040 at 25 MHz with built-in FPU
+     (`M68K_RUNTIME_040`, 68040 `CACR` `0x80008000` mask, `CINV`/`CPUSH`
+     `$F4xx`, `PFLUSH`/`PTEST` `$F500-$F57F`, 4-byte `$41000000` IDLE
+     `FSAVE` frame), AGA (Alice 2 MB + Lisa), Ramsey `$0F`, Fat Gary `$90`,
+     RP5C01A RTC, A4000 IDE at `$DD2020`, up to 16 MB motherboard + 64 MB
+     Zorro III Fast RAM, Kickstart 3.0 (39.106) and 3.1 (40.68). Checked:
+     Workbench 3.1 on Kickstart 3.1 and 3.0, A4000 IDE RDB `.hdf`
+     (`DH0: 49M`, 0 errors), SysInfo 4.4 (`68040`, `68040` FPU `3.86 MFlops`,
+     `68040` MMU, `AGA ALICE - 2Meg`, `AGA LISA CHIP`, `Ramsey rev $F`,
+     `Gary rev $90`, `CLOCK FOUND`), 80 MB total Fast RAM, and Pi 5 smoke
+     test `a4000`. Left: survey the 53 A4000 demo RP9s.

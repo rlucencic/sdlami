@@ -94,7 +94,8 @@ static bool start(void)
             "Kickstart 1.3 (34.5)", "Kickstart 2.04 (37.175)", "Kickstart 2.05 (37.350)", "Kickstart 3.1 (40.63)",
             "Kickstart 1.2 (33.180)", "AROS ROM and its extension ROM", "Kickstart 3.0 (39.106) for the A1200",
             "Kickstart 3.1 (40.68) for the A1200", "Kickstart 2.04 (37.175) for the A3000",
-            "Kickstart 3.1 (40.68) for the A3000",
+            "Kickstart 3.1 (40.68) for the A3000", "Kickstart 3.0 (39.106) for the A4000",
+            "Kickstart 3.1 (40.68) for the A4000",
         };
         snprintf(text, sizeof(text), "No %s: copy it into %s (any name: found by its version).",
                  names[settings.kick], emu_rom_dir());
@@ -105,7 +106,7 @@ static bool start(void)
     s_cfg.model = settings.model;
     s_cfg.chip_size = settings.chip_kb * 1024u;
     s_cfg.slow_size = settings.slow_kb * 1024u;
-    if (settings.model == AMIGA_A3000) {
+    if (settings.model == AMIGA_A3000 || settings.model == AMIGA_A4000) {
         s_cfg.fast_size = 0;
         s_cfg.mb_fast_size = settings.fast_kb * 1024u;
         s_cfg.z3_fast_size = (uint32_t)settings.z3_mb * 1024u * 1024u;
@@ -116,7 +117,7 @@ static bool start(void)
             }
         }
         s_cfg.cpu_mhz = 25;
-        s_cfg.fpu = 2;              /* 68882 */
+        s_cfg.fpu = settings.model == AMIGA_A3000 ? 2 : 0;  /* A3000: 68882; A4000: built-in 68040 FPU */
     } else {
         s_cfg.fast_size = settings.fast_kb * 1024u;
         s_cfg.mb_fast_size = 0;
@@ -353,7 +354,7 @@ static void touchpad(int dx, int dy, uint8_t buttons)
 
 enum { CHOICE_MODEL, CHOICE_KICK, CHOICE_CHIP, CHOICE_SLOW, CHOICE_FAST, CHOICE_Z3, CHOICE_VIDEO, CHOICES };
 
-static const char *const model_names[] = { "A500", "A2000", "A600", "A1200", "A3000", "" };
+static const char *const model_names[] = { "A500", "A2000", "A600", "A1200", "A3000", "A4000", "" };
 static const char *const kick_names_a500[] = { "1.2", "1.3", "2.04", "3.1", "AROS", "" };
 static const uint8_t kicks_a500[] = { KICK_12, KICK_13, KICK_204, KICK_31, KICK_AROS };
 static const char *const kick_names_a600[] = { "2.05", "3.1", "AROS", "" };
@@ -362,6 +363,8 @@ static const char *const kick_names_a1200[] = { "3.0", "3.1", "AROS", "" };
 static const uint8_t kicks_a1200[] = { KICK_30, KICK_31_A1200, KICK_AROS };
 static const char *const kick_names_a3000[] = { "2.04", "3.1", "AROS", "" };
 static const uint8_t kicks_a3000[] = { KICK_204_A3000, KICK_31_A3000, KICK_AROS };
+static const char *const kick_names_a4000[] = { "3.0", "3.1", "AROS", "" };
+static const uint8_t kicks_a4000[] = { KICK_30_A4000, KICK_31_A4000, KICK_AROS };
 static const char *const chip_names[] = { "512 KB", "1 MB", "" };
 static const char *const chip_names_a600[] = { "512 KB", "1 MB", "2 MB", "" };
 static const char *const chip_names_a1200[] = { "2 MB", "" };
@@ -382,10 +385,16 @@ static const char *const z3_names_a3000[] = { "None", "16 MB", "32 MB", "64 MB",
 static const uint8_t z3_sizes_a3000[] = { 0, 16, 32, 64 };
 static const char *const video_names[] = { "PAL\n50 Hz", "NTSC\n60 Hz", "" };
 
-/* Models without trapdoor slow RAM: A600, A1200, A3000 */
+/* Models without trapdoor slow RAM: A600, A1200, A3000, A4000 */
 static bool gayle_model(void)
 {
-    return settings.model == AMIGA_A600 || settings.model == AMIGA_A1200 || settings.model == AMIGA_A3000;
+    return settings.model == AMIGA_A600 || settings.model == AMIGA_A1200 ||
+           settings.model == AMIGA_A3000 || settings.model == AMIGA_A4000;
+}
+
+static bool cpu32_model(void)
+{
+    return settings.model == AMIGA_A3000 || settings.model == AMIGA_A4000;
 }
 
 static int model_get(void)
@@ -395,7 +404,7 @@ static int model_get(void)
 
 static void model_set(int i)
 {
-    if (i >= AMIGA_A500 && i <= AMIGA_A3000 && i != settings.model) {
+    if (i >= AMIGA_A500 && i <= AMIGA_A4000 && i != settings.model) {
         settings_model_defaults(i);
         settings_save();
     }
@@ -414,6 +423,9 @@ static const uint8_t *kicks(int *n)
     case AMIGA_A3000:
         *n = sizeof(kicks_a3000);
         return kicks_a3000;
+    case AMIGA_A4000:
+        *n = sizeof(kicks_a4000);
+        return kicks_a4000;
     default:
         *n = sizeof(kicks_a500);
         return kicks_a500;
@@ -427,8 +439,8 @@ static const uint16_t *chips(int *n)
         *n = 2;
         return chip_sizes + 1;
     }
-    *n = settings.model == AMIGA_A600 ? 3 : settings.model == AMIGA_A1200 ? 1 : 2;
-    return settings.model == AMIGA_A1200 ? chip_sizes + 2 : chip_sizes;
+    *n = settings.model == AMIGA_A600 ? 3 : (settings.model == AMIGA_A1200 || settings.model == AMIGA_A4000) ? 1 : 2;
+    return (settings.model == AMIGA_A1200 || settings.model == AMIGA_A4000) ? chip_sizes + 2 : chip_sizes;
 }
 
 static int kick_get(void)
@@ -490,7 +502,7 @@ static void slow_set(int i)
 
 static int fast_get(void)
 {
-    const uint16_t *sizes = settings.model == AMIGA_A3000 ? fast_sizes_a3000 : fast_sizes;
+    const uint16_t *sizes = cpu32_model() ? fast_sizes_a3000 : fast_sizes;
     for (int i = 0; i < 5; i++) {
         if (sizes[i] == settings.fast_kb) {
             return i;
@@ -501,7 +513,7 @@ static int fast_get(void)
 
 static void fast_set(int i)
 {
-    const uint16_t *sizes = settings.model == AMIGA_A3000 ? fast_sizes_a3000 : fast_sizes;
+    const uint16_t *sizes = cpu32_model() ? fast_sizes_a3000 : fast_sizes;
     if (i >= 0 && i < 5) {
         settings.fast_kb = sizes[i];
         settings_save();
@@ -510,7 +522,7 @@ static void fast_set(int i)
 
 static int z3_get(void)
 {
-    if (settings.model != AMIGA_A3000) {
+    if (!cpu32_model()) {
         return 0;
     }
     for (int i = 0; i < 4; i++) {
@@ -523,7 +535,7 @@ static int z3_get(void)
 
 static void z3_set(int i)
 {
-    if (settings.model == AMIGA_A3000 && i >= 0 && i < 4) {
+    if (cpu32_model() && i >= 0 && i < 4) {
         settings.z3_mb = z3_sizes_a3000[i];
         settings_save();
     }
@@ -560,18 +572,20 @@ static const char *const *choice_names(int i)
         return settings.model == AMIGA_A600    ? kick_names_a600
                : settings.model == AMIGA_A1200 ? kick_names_a1200
                : settings.model == AMIGA_A3000 ? kick_names_a3000
+               : settings.model == AMIGA_A4000 ? kick_names_a4000
                                                : kick_names_a500;
     case CHOICE_CHIP:
         return settings.model == AMIGA_A600    ? chip_names_a600
                : settings.model == AMIGA_A1200 ? chip_names_a1200
                : settings.model == AMIGA_A3000 ? chip_names_a3000
+               : settings.model == AMIGA_A4000 ? chip_names_a1200
                                                : chip_names;
     case CHOICE_SLOW:
         return gayle_model() ? slow_names_a600 : slow_names;
     case CHOICE_FAST:
-        return settings.model == AMIGA_A3000 ? fast_names_a3000 : fast_names;
+        return cpu32_model() ? fast_names_a3000 : fast_names;
     case CHOICE_Z3:
-        return settings.model == AMIGA_A3000 ? z3_names_a3000 : z3_names_none;
+        return cpu32_model() ? z3_names_a3000 : z3_names_none;
     default:
         return NULL;
     }
@@ -667,6 +681,9 @@ static int kick_for(int model, int version)
 {
     if (model == AMIGA_A3000) {
         return version < 300 ? KICK_204_A3000 : KICK_31_A3000;
+    }
+    if (model == AMIGA_A4000) {
+        return version < 310 ? KICK_30_A4000 : KICK_31_A4000;
     }
     if (model == AMIGA_A1200) {
         return version == 300 ? KICK_30 : KICK_31_A1200;
@@ -835,7 +852,7 @@ static void every_second(void)
 
 /* ---- Status ---- */
 
-static const char *const models[] = { "Amiga 500", "Amiga 2000", "Amiga 600", "Amiga 1200", "Amiga 3000" };
+static const char *const models[] = { "Amiga 500", "Amiga 2000", "Amiga 600", "Amiga 1200", "Amiga 3000", "Amiga 4000" };
 
 /* A register's set bits by the HRM's names ("PORTS, VERTB"), the names of
  * bits 0-14
@@ -887,11 +904,15 @@ static void status_rows(emu_json_t *j)
     char text[400];
     amiga_chips_t c;
     amiga_get_chips(&c);
-    bool aga = s_cfg.model == AMIGA_A1200;
+    bool aga = s_cfg.model == AMIGA_A1200 || s_cfg.model == AMIGA_A4000;
 
     /* System: the CPU and its clock (the crystal's: PAL 28.37516 MHz, NTSC 28.63636), RAM */
     int n;
-    if (s_cfg.model == AMIGA_A3000) {
+    if (s_cfg.model == AMIGA_A4000) {
+        n = snprintf(text, sizeof(text), "%s: a 68040 at %d MHz (cache %s), %u MB chip RAM",
+                     models[s_cfg.model], s_cfg.cpu_mhz ? s_cfg.cpu_mhz : 25,
+                     (c.cacr & 0x8000u) ? "on" : "off", (unsigned)(s_cfg.chip_size >> 20));
+    } else if (s_cfg.model == AMIGA_A3000) {
         n = snprintf(text, sizeof(text), "%s: a 68030 at %d MHz + 6888%d FPU (cache %s), %u MB chip RAM",
                      models[s_cfg.model], s_cfg.cpu_mhz ? s_cfg.cpu_mhz : 25, s_cfg.fpu == 1 ? 1 : 2,
                      (c.cacr & 1) ? "on" : "off", (unsigned)(s_cfg.chip_size >> 20));
@@ -1139,7 +1160,10 @@ static void status_rows(emu_json_t *j)
     if (c.hd_base) {
         n = snprintf(text, sizeof(text), "The esp32ami hard disk board at $%06lX", (unsigned long)c.hd_base);
     }
-    if (c.gayle) {
+    if (c.a4000_ide) {
+        n += snprintf(text + n, sizeof(text) - n, "%sA4000 IDE at $DD2020; Ramsey $%02X, Fat Gary",
+                      n ? "; " : "", c.ramsey_rev);
+    } else if (c.gayle) {
         n += snprintf(text + n, sizeof(text) - n, "%sGayle (ID $%02X): IDE at $DA0000", n ? "; " : "", c.gayle_id);
     }
     if (c.sdmac) {
@@ -1147,7 +1171,7 @@ static void status_rows(emu_json_t *j)
                       n ? "; " : "", c.ramsey_rev);
     }
     snprintf(text + n, sizeof(text) - n, "%s clock (%s) at $DC0000", n ? "; the" : "The",
-             s_cfg.model == AMIGA_A3000 ? "RP5C01A" : "MSM6242B");
+             s_cfg.model == AMIGA_A3000 || s_cfg.model == AMIGA_A4000 ? "RP5C01A" : "MSM6242B");
     emu_json_row(j, "Expansions", text);
 }
 
@@ -1176,9 +1200,11 @@ static void status(emu_json_t *j, int section)
                    settings.kick == KICK_30 || settings.kick == KICK_31_A1200;
         for (int h = 0; h < AMIGA_HARD_DISKS; h++) {
             const char *name = disks_name(AMIGA_FLOPPIES + h), *how = amiga_hd_detail(h);
-            const char *by = s_cfg.model == AMIGA_A3000 ? "SCSI on SuperDMAC"
-                             : settings.kick == KICK_12 ? "Kickstart 1.2 can't boot from a hard disk (1.3 can)"
-                             : ide && h == 0 ? "IDE on Gayle" : "the esp32ami hard disk board";
+            const char *by = s_cfg.model == AMIGA_A3000   ? "SCSI on SuperDMAC"
+                             : s_cfg.model == AMIGA_A4000 ? "A4000 IDE"
+                             : settings.kick == KICK_12   ? "Kickstart 1.2 can't boot from a hard disk (1.3 can)"
+                             : ide && h == 0              ? "IDE on Gayle"
+                                                          : "the esp32ami hard disk board";
             snprintf(text, sizeof(text), "%s%s%s", by, how ? ": " : "", how ? how : "");
             uint64_t free_bytes = 0, size = 0;
             amiga_disk_space(AMIGA_FLOPPIES + h, &free_bytes, &size);
@@ -1265,7 +1291,7 @@ static bool console_command(const char *line)
     case 'R': {
         int model = 0, kick = 0, chip = 0, slow = -1, fast = -1;
         int n = sscanf(line + 1, "%d %d %d %d %d", &model, &kick, &chip, &slow, &fast);
-        if (n >= 2 && model >= AMIGA_A500 && model <= AMIGA_A3000 && settings_kick_ok(model, kick)) {
+        if (n >= 2 && model >= AMIGA_A500 && model <= AMIGA_A4000 && settings_kick_ok(model, kick)) {
             settings_model_defaults(model);
             settings.kick = (uint8_t)kick;
             if (n >= 3 && settings_chip_ok(model, chip)) {

@@ -30,10 +30,9 @@ target_include_directories(sdlami PRIVATE
     src
     "${ESP32AMI_DIR}/components/amiga/include"
     "${ESP32AMI_DIR}/components/amiga")
-# Musashi with runtime 68000 / 68EC020 / 68030 (+ PMMU + FPU), program-space
-# fetch callbacks (compatible with the 68030's PMMU), and the 32-bit Amiga
-# models (AMI_32BIT: A3000)
-target_compile_definitions(sdlami PRIVATE M68K_RUNTIME_030 M68K_FETCH_CALLBACKS AMI_32BIT)
+# Musashi with runtime 68000 / 68EC020 / 68030 / 68040 (+ PMMU + FPU),
+# program-space fetch callbacks, and the 32-bit Amiga models (A3000, A4000)
+target_compile_definitions(sdlami PRIVATE M68K_RUNTIME_040 M68K_FETCH_CALLBACKS AMI_32BIT)
 sdlemu_add_cores(sdlami musashi scsi)
 # The web page's converters: DMS archives and gzipped images unpacked in the browser
 sdlemu_embed(sdlami "${ESP32AMI_DIR}/main/web/amifiles.js" amifiles_js)

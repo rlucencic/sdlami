@@ -27,20 +27,27 @@ static const struct {
     [KICK_31_A1200] = { "kick_310_a1200", 512 * 1024, 40, 68, "Kickstart 3.1 (40.68)", NULL },
     [KICK_204_A3000] = { "kick_204_a3000", 512 * 1024, 37, 175, "Kickstart 2.04 (37.175) A3000", NULL },
     [KICK_31_A3000] = { "kick_310_a3000", 512 * 1024, 40, 68, "Kickstart 3.1 (40.68) A3000", NULL },
+    [KICK_30_A4000] = { "kick_300_a4000", 512 * 1024, 39, 106, "Kickstart 3.0 (39.106) A4000", NULL },
+    [KICK_31_A4000] = { "kick_310_a4000", 512 * 1024, 40, 68, "Kickstart 3.1 (40.68) A4000", NULL },
 };
 
-static bool rom_has_str(const uint8_t *buf, uint32_t size, const char *s)
+static bool rom_has_bytes(const uint8_t *buf, uint32_t size, const void *pat, size_t len)
 {
-    size_t len = strlen(s);
+    const uint8_t *p = pat;
     if (len > size) {
         return false;
     }
     for (uint32_t i = 0; i <= size - len; i++) {
-        if (buf[i] == (uint8_t)s[0] && memcmp(buf + i, s, len) == 0) {
+        if (buf[i] == p[0] && memcmp(buf + i, p, len) == 0) {
             return true;
         }
     }
     return false;
+}
+
+static bool rom_has_str(const uint8_t *buf, uint32_t size, const char *s)
+{
+    return rom_has_bytes(buf, size, s, strlen(s));
 }
 
 /* That Kickstart, or its extension ROM (AROS's say what they are at $18:
@@ -60,11 +67,15 @@ static bool is_rom(kick_t kick, bool ext, const uint8_t *buf, uint32_t size)
         return false;
     }
     bool a3000_rom = rom_has_str(buf, size, "A3000 bonus");
+    bool a4000_rom = rom_has_bytes(buf, size, "\x00\xdd\x20\x20", 4);
     if (kick == KICK_204_A3000 || kick == KICK_31_A3000) {
         return a3000_rom;
     }
-    if (kick == KICK_204 || kick == KICK_31_A1200) {
-        return !a3000_rom;
+    if (kick == KICK_30_A4000 || kick == KICK_31_A4000) {
+        return a4000_rom;
+    }
+    if (kick == KICK_204 || kick == KICK_30 || kick == KICK_31_A1200) {
+        return !a3000_rom && !a4000_rom;
     }
     return true;
 }

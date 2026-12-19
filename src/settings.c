@@ -20,12 +20,15 @@ bool settings_kick_ok(int model, int kick)
     if (model == AMIGA_A3000) {
         return kick == KICK_204_A3000 || kick == KICK_31_A3000 || kick == KICK_AROS;
     }
+    if (model == AMIGA_A4000) {
+        return kick == KICK_30_A4000 || kick == KICK_31_A4000 || kick == KICK_AROS;
+    }
     return kick == KICK_12 || kick == KICK_13 || kick == KICK_204 || kick == KICK_31 || kick == KICK_AROS;
 }
 
 bool settings_chip_ok(int model, int kb)
 {
-    if (model == AMIGA_A1200) {
+    if (model == AMIGA_A1200 || model == AMIGA_A4000) {
         return kb == 2048;
     }
     if (model == AMIGA_A3000) {
@@ -36,12 +39,13 @@ bool settings_chip_ok(int model, int kb)
 
 bool settings_slow_ok(int model, int kb)
 {
-    return kb == 0 || (kb == 512 && model != AMIGA_A600 && model != AMIGA_A1200 && model != AMIGA_A3000);
+    return kb == 0 || (kb == 512 && model != AMIGA_A600 && model != AMIGA_A1200 &&
+                       model != AMIGA_A3000 && model != AMIGA_A4000);
 }
 
 bool settings_fast_ok(int model, int kb)
 {
-    if (model == AMIGA_A3000) {
+    if (model == AMIGA_A3000 || model == AMIGA_A4000) {
         return kb == 0 || kb == 2048 || kb == 4096 || kb == 8192 || kb == 16384;
     }
     return kb == 0 || kb == 1024 || kb == 2048 || kb == 4096 || kb == 8192;
@@ -49,7 +53,7 @@ bool settings_fast_ok(int model, int kb)
 
 bool settings_z3_ok(int model, int mb)
 {
-    if (model == AMIGA_A3000) {
+    if (model == AMIGA_A3000 || model == AMIGA_A4000) {
         return mb == 0 || mb == 16 || mb == 32 || mb == 64;
     }
     return mb == 0;
@@ -84,6 +88,12 @@ void settings_model_defaults(int model)
         settings.slow_kb = 0;
         settings.fast_kb = 4096;
         break;
+    case AMIGA_A4000:
+        settings.kick = KICK_31_A4000;
+        settings.chip_kb = 2048;
+        settings.slow_kb = 0;
+        settings.fast_kb = 16384;
+        break;
     default:
         settings.kick = KICK_13;
         settings.chip_kb = 512;
@@ -104,7 +114,7 @@ void settings_load(void)
     }
     uint8_t u8;
     uint16_t u16;
-    if (nvs_get_u8(h, "model", &u8) == ESP_OK && u8 <= AMIGA_A3000) {
+    if (nvs_get_u8(h, "model", &u8) == ESP_OK && u8 <= AMIGA_A4000) {
         settings_model_defaults(u8);
     }
     if (nvs_get_u8(h, "kick", &u8) == ESP_OK && settings_kick_ok(settings.model, u8)) {
