@@ -47,9 +47,18 @@ bool settings_fast_ok(int model, int kb)
     return kb == 0 || kb == 1024 || kb == 2048 || kb == 4096 || kb == 8192;
 }
 
+bool settings_z3_ok(int model, int mb)
+{
+    if (model == AMIGA_A3000) {
+        return mb == 0 || mb == 16 || mb == 32 || mb == 64;
+    }
+    return mb == 0;
+}
+
 void settings_model_defaults(int model)
 {
     settings.model = (uint8_t)model;
+    settings.z3_mb = 0;
     switch (model) {
     case AMIGA_A2000:
         settings.kick = KICK_13;
@@ -110,6 +119,9 @@ void settings_load(void)
     if (nvs_get_u16(h, "fast_kb", &u16) == ESP_OK && settings_fast_ok(settings.model, u16)) {
         settings.fast_kb = u16;
     }
+    if (nvs_get_u8(h, "z3_mb", &u8) == ESP_OK && settings_z3_ok(settings.model, u8)) {
+        settings.z3_mb = u8;
+    }
     if (nvs_get_u8(h, "ntsc", &u8) == ESP_OK && u8 <= 1) {
         settings.ntsc = u8;
     }
@@ -149,6 +161,7 @@ void settings_save(void)
     nvs_set_u16(h, "chip_kb", settings.chip_kb);
     nvs_set_u16(h, "slow_kb", settings.slow_kb);
     nvs_set_u16(h, "fast_kb", settings.fast_kb);
+    nvs_set_u8(h, "z3_mb", settings.z3_mb);
     nvs_set_u8(h, "ntsc", settings.ntsc);
     nvs_commit(h);
     nvs_close(h);

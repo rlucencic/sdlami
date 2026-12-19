@@ -32,3 +32,14 @@ and AROS, the same machines as on the boards.
    - **Checks**: the 53 A4000 demo RP9s esp32ami's survey left out of
      scope (Z3 RAM and the 68040), Workbench 3.1 from a hard disk image,
      a system information tool naming the CPU, FPU and chips.
+   - **A3000 done (2026-12-19)**: 68030 at 25 MHz + 68882 FPU, 32-bit
+     motherboard Fast RAM (up to 16 MB via Ramsey `$0F`), Zorro III Fast
+     RAM (`None` / 16 / 32 / 64 MB via Autoconfig), Fat Gary (`$90`),
+     RP5C01A RTC, SuperDMAC + WD33C93A SCSI, Kickstart 2.04 (37.175) and
+     3.1 (40.68). Checked: Workbench 3.1 and 2.05, SCSI RDB `.hdf`
+     (`DH0: 49M`, 0 errors), SysInfo 4.4 (68030, 68882, MMU, ECS Agnus
+     2 MB, ECS Denise, Ramsey `$F`, Gary `$90`, Clock FOUND, 6.66 MIPS),
+     AmigaTestKit 1.21, 80 MB total Fast RAM (`avail`: 16 MB motherboard +
+     64 MB Z3), and Pi 5 smoke test `a3000`. Left: **Amiga 4000** (68040 /
+     68EC030, AGA, A4000 IDE, Kickstart 3.0/3.1, and the 53 A4000 demo
+     RP9s).

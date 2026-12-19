@@ -54,6 +54,7 @@ void ami_host_watch_hit(uint32_t addr, int bytes, uint32_t value)
 #define SLOW_MAX        (512 * 1024)
 #define FAST_MAX        (8 * 1024 * 1024)
 #define MB_FAST_MAX     (16 * 1024 * 1024)
+#define Z3_FAST_MAX     (64 * 1024 * 1024)
 
 static void reserve_memory(void)
 {
@@ -107,15 +108,22 @@ static bool start(void)
     if (settings.model == AMIGA_A3000) {
         s_cfg.fast_size = 0;
         s_cfg.mb_fast_size = settings.fast_kb * 1024u;
+        s_cfg.z3_fast_size = (uint32_t)settings.z3_mb * 1024u * 1024u;
+        if (s_cfg.z3_fast_size && !s_cfg.z3_fast) {
+            s_cfg.z3_fast = malloc(Z3_FAST_MAX);
+            if (!s_cfg.z3_fast) {
+                s_cfg.z3_fast_size = 0;
+            }
+        }
         s_cfg.cpu_mhz = 25;
         s_cfg.fpu = 2;              /* 68882 */
     } else {
         s_cfg.fast_size = settings.fast_kb * 1024u;
         s_cfg.mb_fast_size = 0;
+        s_cfg.z3_fast_size = 0;
         s_cfg.cpu_mhz = 0;
         s_cfg.fpu = 0;
     }
-    s_cfg.z3_fast_size = 0;
     s_cfg.ecs = settings.model >= AMIGA_A600 || settings.chip_kb > 512 || settings.kick == KICK_204;
     s_cfg.ntsc = settings.ntsc;
     s_cfg.kickstart = s_kick_image;
@@ -343,7 +351,7 @@ static void touchpad(int dx, int dy, uint8_t buttons)
 
 /* ---- Setup screen choices ---- */
 
-enum { CHOICE_MODEL, CHOICE_KICK, CHOICE_CHIP, CHOICE_SLOW, CHOICE_FAST, CHOICE_VIDEO, CHOICES };
+enum { CHOICE_MODEL, CHOICE_KICK, CHOICE_CHIP, CHOICE_SLOW, CHOICE_FAST, CHOICE_Z3, CHOICE_VIDEO, CHOICES };
 
 static const char *const model_names[] = { "A500", "A2000", "A600", "A1200", "A3000", "" };
 static const char *const kick_names_a500[] = { "1.2", "1.3", "2.04", "3.1", "AROS", "" };
@@ -369,6 +377,9 @@ static const char *const fast_names[] = { "None", "1 MB", "2 MB", "4 MB", "8 MB"
 static const uint16_t fast_sizes[] = { 0, 1024, 2048, 4096, 8192 };
 static const char *const fast_names_a3000[] = { "None", "2 MB", "4 MB", "8 MB", "16 MB", "" };
 static const uint16_t fast_sizes_a3000[] = { 0, 2048, 4096, 8192, 16384 };
+static const char *const z3_names_none[] = { "None", "" };
+static const char *const z3_names_a3000[] = { "None", "16 MB", "32 MB", "64 MB", "" };
+static const uint8_t z3_sizes_a3000[] = { 0, 16, 32, 64 };
 static const char *const video_names[] = { "PAL\n50 Hz", "NTSC\n60 Hz", "" };
 
 /* Models without trapdoor slow RAM: A600, A1200, A3000 */
@@ -497,6 +508,27 @@ static void fast_set(int i)
     }
 }
 
+static int z3_get(void)
+{
+    if (settings.model != AMIGA_A3000) {
+        return 0;
+    }
+    for (int i = 0; i < 4; i++) {
+        if (z3_sizes_a3000[i] == settings.z3_mb) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+static void z3_set(int i)
+{
+    if (settings.model == AMIGA_A3000 && i >= 0 && i < 4) {
+        settings.z3_mb = z3_sizes_a3000[i];
+        settings_save();
+    }
+}
+
 static int video_get(void)
 {
     return settings.ntsc;
@@ -516,6 +548,7 @@ static const emu_choice_t choices[CHOICES] = {
     { "Chip RAM", chip_names, chip_get, chip_set, false },
     { "Slow RAM", slow_names, slow_get, slow_set, false },
     { "Fast RAM", fast_names, fast_get, fast_set, false },
+    { "Z3 Fast RAM", z3_names_none, z3_get, z3_set, false },
     { "Video", video_names, video_get, video_set, false },
 };
 
@@ -537,6 +570,8 @@ static const char *const *choice_names(int i)
         return gayle_model() ? slow_names_a600 : slow_names;
     case CHOICE_FAST:
         return settings.model == AMIGA_A3000 ? fast_names_a3000 : fast_names;
+    case CHOICE_Z3:
+        return settings.model == AMIGA_A3000 ? z3_names_a3000 : z3_names_none;
     default:
         return NULL;
     }
@@ -899,6 +934,12 @@ static void status_rows(emu_json_t *j)
         n += snprintf(text + n, sizeof(text) - n, ", 32-bit fast RAM $%08lX-$%08lX", (unsigned long)c.mb_fast_base,
                       (unsigned long)(c.mb_fast_base + s_cfg.mb_fast_size - 1));
     }
+    if (s_cfg.z3_fast_size && c.z3_base) {
+        n += snprintf(text + n, sizeof(text) - n, ", Z3 fast RAM $%08lX-$%08lX", (unsigned long)c.z3_base,
+                      (unsigned long)(c.z3_base + s_cfg.z3_fast_size - 1));
+    } else if (s_cfg.z3_fast_size) {
+        n += snprintf(text + n, sizeof(text) - n, ", Z3 fast RAM not configured yet");
+    }
     if (s_cfg.fast_size && c.fast_base) {
         n += snprintf(text + n, sizeof(text) - n, ", fast RAM $%06lX-$%06lX", (unsigned long)c.fast_base,
                       (unsigned long)(c.fast_base + s_cfg.fast_size - 1));
@@ -911,7 +952,8 @@ static void status_rows(emu_json_t *j)
     amiga_mem_free_t mem[3];
     if (amiga_mem_free(&mem[0], &mem[1], &mem[2])) {
         static const char *const labels[] = { "Free chip RAM", "Free slow RAM", "Free fast RAM" };
-        const uint32_t sizes[] = { s_cfg.chip_size, s_cfg.slow_size, s_cfg.fast_size + s_cfg.mb_fast_size };
+        const uint32_t sizes[] = { s_cfg.chip_size, s_cfg.slow_size,
+                                   s_cfg.fast_size + s_cfg.mb_fast_size + s_cfg.z3_fast_size };
         for (int k = 0; k < 3; k++) {
             if (!mem[k].found || sizes[k] == 0 || mem[k].free > sizes[k]) {
                 continue;               /* (a program that took over the memory: its lists gone) */

@@ -1,4 +1,4 @@
-# sdlami: the Amiga 500, 2000, 600 and 1200 on Linux and macOS through SDL 3
+# sdlami: the Amiga 500, 2000, 600, 1200 and 3000 on Linux and macOS through SDL 3
 
 esp32ami's Amiga (`../esp32ami/components/amiga`, platform independent) on
 the sdlemu runtime (`../sdlemu`, its CLAUDE.md: the workflow, the Pi, the
