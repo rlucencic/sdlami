@@ -25,10 +25,27 @@ static const struct {
     [KICK_AROS] = { "kick_aros", 512 * 1024, 0, 0, NULL, "kick_aros_ext" },
     [KICK_30] = { "kick_300_a1200", 512 * 1024, 39, 106, "Kickstart 3.0 (39.106)", NULL },
     [KICK_31_A1200] = { "kick_310_a1200", 512 * 1024, 40, 68, "Kickstart 3.1 (40.68)", NULL },
+    [KICK_204_A3000] = { "kick_204_a3000", 512 * 1024, 37, 175, "Kickstart 2.04 (37.175) A3000", NULL },
+    [KICK_31_A3000] = { "kick_310_a3000", 512 * 1024, 40, 68, "Kickstart 3.1 (40.68) A3000", NULL },
 };
 
+static bool rom_has_str(const uint8_t *buf, uint32_t size, const char *s)
+{
+    size_t len = strlen(s);
+    if (len > size) {
+        return false;
+    }
+    for (uint32_t i = 0; i <= size - len; i++) {
+        if (buf[i] == (uint8_t)s[0] && memcmp(buf + i, s, len) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* That Kickstart, or its extension ROM (AROS's say what they are at $18:
- * "AROS ROM", "AROS EXT")
+ * "AROS ROM", "AROS EXT"). A3000 2.04 (37.175) and 3.1 (40.68) share version
+ * numbers with A500+ and A1200 ROMs: A3000 has scsi.device and no card.resource.
  */
 static bool is_rom(kick_t kick, bool ext, const uint8_t *buf, uint32_t size)
 {
@@ -39,7 +56,17 @@ static bool is_rom(kick_t kick, bool ext, const uint8_t *buf, uint32_t size)
     if (kick == KICK_AROS) {
         return memcmp(buf + 0x18, ext ? "AROS EXT" : "AROS ROM", 8) == 0;
     }
-    return !ext && major == s_kick[kick].major && minor == s_kick[kick].minor;
+    if (ext || major != s_kick[kick].major || minor != s_kick[kick].minor) {
+        return false;
+    }
+    bool a3000_rom = rom_has_str(buf, size, "A3000 bonus");
+    if (kick == KICK_204_A3000 || kick == KICK_31_A3000) {
+        return a3000_rom;
+    }
+    if (kick == KICK_204 || kick == KICK_31_A1200) {
+        return !a3000_rom;
+    }
+    return true;
 }
 
 /* Any file in the machine's roms/ folder with that version (the boards also

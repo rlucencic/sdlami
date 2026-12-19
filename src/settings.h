@@ -14,6 +14,8 @@ typedef enum {
     KICK_AROS,              /* AROS (free, with its extension ROM): every model */
     KICK_30,                /* 3.0 (39.106): A1200 */
     KICK_31_A1200,          /* 3.1 (40.68): A1200 */
+    KICK_204_A3000,         /* 2.04 (37.175): A3000 */
+    KICK_31_A3000,          /* 3.1 (40.68): A3000 */
     KICK_COUNT,
 } kick_t;
 
