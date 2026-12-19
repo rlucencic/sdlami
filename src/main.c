@@ -709,10 +709,10 @@ static const char *disk_offer(int drive)
     const amiga_rp9_machine_t *w = &s_wants[drive];
     if (!s_has_wants[drive] || (settings.model == w->model && settings.kick == kick_for(w->model, w->kickstart) &&
                                 settings.chip_kb == w->chip_kb && settings.slow_kb == w->slow_kb &&
-                                settings.fast_kb == w->fast_kb)) {
+                                settings.fast_kb == w->fast_kb && settings.z3_mb == w->z3_mb)) {
         return NULL;
     }
-    char chip[16], t[16], slow[32] = "", fast[32] = "";
+    char chip[16], t[16], slow[32] = "", fast[32] = "", z3[32] = "";
     ram_text(chip, sizeof(chip), w->chip_kb);
     if (w->slow_kb) {
         snprintf(slow, sizeof(slow), ", %s slow RAM", ram_text(t, sizeof(t), w->slow_kb));
@@ -720,9 +720,12 @@ static const char *disk_offer(int drive)
     if (w->fast_kb) {
         snprintf(fast, sizeof(fast), ", %s fast RAM", ram_text(t, sizeof(t), w->fast_kb));
     }
+    if (w->z3_mb) {
+        snprintf(z3, sizeof(z3), ", %d MB Z3 RAM", w->z3_mb);
+    }
     const char *name = strcmp(w->system, "a-500plus") == 0 ? "A500+" : model_names[w->model];
-    snprintf(text[drive], sizeof(text[drive]), "%.60s wants an %s: %s chip RAM%s%s, Kickstart %d.%d", w->title, name,
-             chip, slow, fast, w->kickstart / 100, w->kickstart % 100 / 10);
+    snprintf(text[drive], sizeof(text[drive]), "%.60s wants an %s: %s chip RAM%s%s%s, Kickstart %d.%d", w->title, name,
+             chip, slow, fast, z3, w->kickstart / 100, w->kickstart % 100 / 10);
     return text[drive];
 }
 
@@ -746,6 +749,9 @@ static void disk_take_offer(int drive)
     }
     if (settings_fast_ok(w->model, w->fast_kb)) {
         settings.fast_kb = (uint16_t)w->fast_kb;
+    }
+    if (settings_z3_ok(w->model, w->z3_mb)) {
+        settings.z3_mb = (uint8_t)w->z3_mb;
     }
     settings_save();
     EMU_LOGI(TAG, "set up as %s wants", w->title);

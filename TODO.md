@@ -51,4 +51,14 @@ and AROS, the same machines as on the boards.
      (`DH0: 49M`, 0 errors), SysInfo 4.4 (`68040`, `68040` FPU `3.86 MFlops`,
      `68040` MMU, `AGA ALICE - 2Meg`, `AGA LISA CHIP`, `Ramsey rev $F`,
      `Gary rev $90`, `CLOCK FOUND`), 80 MB total Fast RAM, and Pi 5 smoke
-     test `a4000`. Left: survey the 53 A4000 demo RP9s.
+     test `a4000`.
+   - **A4000 demo RP9 survey done (2026-12-19)**: wired `a-3000`/`a-4000`
+     and Z3 RAM in `rp9.c` and `sdlami`, and added 68040 `PFLUSH`/`PFLUSHA`/
+     `PTEST` (`$F500-$F57F`) in Musashi's `m68k_op_1111()` (fixing the
+     `8000 000B` Line-1111 Guru from `workbench-311.hdf`'s `68040.library`).
+     All 53 A4000 demo RP9s from `Amiga Files/Titles/Demoscene` surveyed
+     with `workbench-311.hdf`: **0 crashes / 0 Gurus**, 45+ actively
+     running AGA + 68040 + Z3 visuals & audio (including *Starstruck*,
+     *Alien 2*, *Silkcut*, *Ocean Machine*, *Perfect Circle*, *Magia*,
+     *Aphrodisiae*, *Concrete*, *Nexus 7*, *Tribute*), and the remainder
+     completing cleanly back to Workbench during the warp window.
