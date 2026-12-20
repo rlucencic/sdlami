@@ -53,6 +53,55 @@ It belongs to the SDL desktop family of the ESP32 emulators:
 [sdlcoupe](https://github.com/rlucencic/sdlcoupe) (SAM Coupé),
 [sdlpcw](https://github.com/rlucencic/sdlpcw) (Amstrad PCW).
 
+## CD32 and CDTV discs
+
+The experimental desktop CD32 and CDTV models support data, audio and mixed-mode CDs.
+Put the matching images in `~/sdlemu/amiga/roms/`. The CD32 uses the
+512 KB Kickstart 3.1 (40.60) and its 512 KB extension at $E00000. The
+CDTV uses Kickstart 1.3 and a 256 KB CDTV extension at $F00000.
+Select the model, insert a bootable ISO (2048-byte sectors) or a Mode 1
+BIN (2352-byte sectors, no pregap) or a CUE sheet in **CD0:** and start
+the machine. Reset after changing discs.
+
+For multiple tracks select the `.cue` file. Keep all referenced `.bin` and
+`.iso` files in the same directory. The reader supports BINARY files with
+`MODE1/2048`, `MODE1/2352` and `AUDIO` tracks, `INDEX 00/01` and `PREGAP`.
+Pregaps play as silence. Compressed audio and `POSTGAP` are unsupported.
+
+```sh
+build/sdlami -S --choice Model=CD32 "/path/to/compilation.iso"
+build/sdlami -S --choice Model=CDTV "/path/to/collection.iso"
+```
+
+The CD32 uses Akiko command and response rings, sector DMA and chunky-to-planar
+conversion. The CDTV uses a Zorro II DMAC and a CR-511 drive. With the ROMs
+above, *2 Decades of Amiga Games* reached its CD32 menu and launched *1000
+Miglia* to its title screen. *The Fred Fish Collection* booted to Workbench
+on the CDTV with extension 1.3.
+
+The CD32 controller uses port 2. Press F12 to toggle keyboard joystick
+controls and use the arrows or keypad for directions.
+
+| CD32 | SDL gamepad | Numeric keypad |
+| --- | --- | --- |
+| Red | South (A) | 0 or 5 |
+| Blue | East (B) | . |
+| Green | West (X) | + |
+| Yellow | North (Y) | - |
+| Reverse | LB | / |
+| Forward | RB | * |
+| Play/pause | Start | Enter |
+
+The emulator saves CD32 EEPROM (1 KiB) and CDTV battery-backed SRAM (2 KiB)
+in `~/sdlemu/amiga/cd32.eeprom` and `~/sdlemu/amiga/cdtv.sram` respectively.
+All discs for a model share its save file.
+
+CD audio mixes with Paula in stereo. In the console, use `cd play 2` to play
+audio track 2, then `cd pause`, `cd resume` or `cd stop`. While playing or
+paused, `cd seek <LBA>` moves to an absolute sector in decimal (75 sectors
+per second). Use `i` to see tracks, sectors read, playback state and position.
+Drive timing and command support are approximate.
+
 ## Features
 
 **The machine**

@@ -18,6 +18,8 @@ typedef enum {
     KICK_31_A3000,          /* 3.1 (40.68): A3000 */
     KICK_30_A4000,          /* 3.0 (39.106): A4000 */
     KICK_31_A4000,          /* 3.1 (40.68): A4000 */
+    KICK_CD32,
+    KICK_CDTV,
     KICK_COUNT,
 } kick_t;
 

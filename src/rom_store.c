@@ -17,6 +17,8 @@ static const struct {
     const char *name;
     const char *ext_partition;      /* its extension ROM's (NULL: none) */
 } s_kick[KICK_COUNT] = {
+    [KICK_CD32] = { "kick_cd32", 512 * 1024, 40, 60, "CD32 3.1 (40.60)", "cd32_ext" },
+    [KICK_CDTV] = { "kick_130", 256 * 1024, 34, 5, "CDTV 1.3 (34.5)", "cdtv_ext" },
     [KICK_12] = { "kick_120", 256 * 1024, 33, 180, "Kickstart 1.2 (33.180)", NULL },
     [KICK_13] = { "kick_130", 256 * 1024, 34, 5, "Kickstart 1.3 (34.5)", NULL },
     [KICK_204] = { "kick_204", 512 * 1024, 37, 175, "Kickstart 2.04 (37.175)", NULL },
@@ -56,6 +58,13 @@ static bool rom_has_str(const uint8_t *buf, uint32_t size, const char *s)
  */
 static bool is_rom(kick_t kick, bool ext, const uint8_t *buf, uint32_t size)
 {
+    if (ext && kick == KICK_CDTV) {
+        return !memcmp(buf + 2, "\x4e\xf9\x00\xf0\x00", 5) && (buf[7] == 0xd6 || buf[7] == 0xd2);
+    }
+    if (kick == KICK_CD32) {
+        if (memcmp(buf, "\x11\x14\x4e\xf9\x00\xf8\x00", 7) || buf[7] != (ext ? 2 : 0xd2)) return false;
+        return !memcmp(buf + 12, "\x00\x28\x00\x3c", 4);
+    }
     int major, minor;
     if (!amiga_kickstart_version(buf, size, &major, &minor)) {
         return false;
@@ -91,7 +100,7 @@ static bool from_folder(kick_t kick, bool ext, uint8_t *buf)
     if (dir == NULL) {
         return false;
     }
-    uint32_t size = ext ? EXT_SIZE : s_kick[kick].size;
+    uint32_t size = ext ? (kick == KICK_CDTV ? EXT_SIZE / 2 : EXT_SIZE) : s_kick[kick].size;
     bool ok = false;
     struct dirent *e;
     while (!ok && (e = readdir(dir)) != NULL) {
@@ -108,6 +117,7 @@ static bool from_folder(kick_t kick, bool ext, uint8_t *buf)
         ok = fread(buf, 1, size, f) == size && is_rom(kick, ext, buf, size);
         fclose(f);
         if (ok) {
+            if (ext && size < EXT_SIZE) memset(buf + size, 0xff, EXT_SIZE - size);
             EMU_LOGI(TAG, "%s from %s", ext ? "Extension ROM" : "Kickstart", path);
         }
     }

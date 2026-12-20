@@ -8,6 +8,8 @@
  * Kickstart, settings, drives (floppies, a hard disk), the clock,
  * keyboard, mouse, joystick and touch, sound, status, console commands.
  */
+#include <errno.h>
+#include "emu/host.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -76,6 +78,54 @@ static void reserve_memory(void)
 
 /* ---- Starting ---- */
 
+static bool nv_loaded[2];
+
+static void nv_path(int model, char path[1400])
+{
+    disks_path(path, 1400, model == AMIGA_CD32 ? "cd32.eeprom" : "cdtv.sram");
+}
+
+static bool load_nv(int model)
+{
+    if (model < AMIGA_CD32 || nv_loaded[model == AMIGA_CDTV]) return true;
+    char path[1400];
+    nv_path(model, path);
+    size_t size;
+    uint8_t *data = amiga_console_nv(model, &size);
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        bool ok = fread(data, 1, size, f) == size && fgetc(f) == EOF && !ferror(f);
+        fclose(f);
+        if (!ok) return false;
+    } else if (errno == ENOENT) {
+        memset(data, model == AMIGA_CD32 ? 0xff : 0, size);
+    } else {
+        return false;
+    }
+    nv_loaded[model == AMIGA_CDTV] = true;
+    return true;
+}
+
+static void save_nv(void *arg)
+{
+    (void)arg;
+    for (int model = AMIGA_CD32; model <= AMIGA_CDTV; model++) {
+        if (!nv_loaded[model == AMIGA_CDTV] || !amiga_console_dirty(model)) continue;
+        char path[1400], tmp[1410];
+        nv_path(model, path);
+        snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+        size_t size;
+        uint8_t *data = amiga_console_nv(model, &size);
+        FILE *f = fopen(tmp, "wb");
+        bool ok = f && fwrite(data, 1, size, f) == size;
+        if (f && fclose(f)) ok = false;
+        if (ok && emu_rename(tmp, path)) amiga_console_saved(model);
+        else EMU_LOGW(TAG, "Cannot save %s", path);
+    }
+}
+
+static uint8_t pad_keys[8] = { [6] = 0x28, [7] = 0x2c };
+
 static bool start(void)
 {
     if (!s_cfg.chip || !s_cfg.slow || !s_cfg.fast || !s_cfg.rom || !s_kick_image || !s_cfg.picture) {
@@ -96,6 +146,7 @@ static bool start(void)
             "Kickstart 3.1 (40.68) for the A1200", "Kickstart 2.04 (37.175) for the A3000",
             "Kickstart 3.1 (40.68) for the A3000", "Kickstart 3.0 (39.106) for the A4000",
             "Kickstart 3.1 (40.68) for the A4000",
+            "CD32 3.1 and extension ROM", "Kickstart 1.3 and CDTV extension ROM",
         };
         snprintf(text, sizeof(text), "No %s: copy it into %s (any name: found by its version).",
                  names[settings.kick], emu_rom_dir());
@@ -104,6 +155,7 @@ static bool start(void)
     }
     s_cfg.extension = ext ? s_ext_image : NULL;
     s_cfg.model = settings.model;
+    pad_keys[6] = settings.model == AMIGA_CD32 ? 0 : 0x28;
     s_cfg.chip_size = settings.chip_kb * 1024u;
     s_cfg.slow_size = settings.slow_kb * 1024u;
     if (settings.model == AMIGA_A3000 || settings.model == AMIGA_A4000) {
@@ -133,6 +185,10 @@ static bool start(void)
     s_cfg.kickstart_size = size;
     s_cfg.rtc_offset = s_rtc_offset;
     s_cfg.rtc_changed = rtc_changed;
+    if (!load_nv(settings.model)) {
+        emu_set_message("Cannot read console save memory. Check the file size and permissions.");
+        return false;
+    }
     if (!amiga_init(&s_cfg)) {
         emu_set_message("The Amiga could not be set up: see the log.");
         return false;
@@ -238,19 +294,32 @@ static const uint8_t modifier_to_amiga[8] = { 0x63, 0x60, 0x64, 0x66, 0x63, 0x61
 static uint8_t s_modifiers;
 static bool s_caps;
 static bool s_joy_keys;             /* F12: cursor keys and keypad are the joystick */
-static uint8_t s_joy_bits, s_joy_gamepads[EMU_PADS];
+static uint16_t s_joy_bits, s_joy_gamepads[EMU_PADS];
+
+static uint16_t s_pad_state;
 
 static void joystick_update(void)
 {
-    uint8_t b = s_joy_bits;
+    uint16_t b = s_joy_bits;
     for (int i = 0; i < EMU_PADS; i++) {
         b |= s_joy_gamepads[i];
     }
+    __atomic_store_n(&s_pad_state, b, __ATOMIC_RELAXED);
     amiga_joystick(b);
 }
 
 static void gamepad(int pad, const emu_pad_t *p)
 {
+    if (s_cfg.model == AMIGA_CD32) {
+        uint8_t f = p->physical;
+        s_joy_gamepads[pad] = (p->buttons & 15) |
+            (f & EMU_PAD_SOUTH ? AMIGA_JOY_FIRE : 0) | (f & EMU_PAD_EAST ? AMIGA_JOY_FIRE2 : 0) |
+            (f & EMU_PAD_WEST ? AMIGA_JOY_GREEN : 0) | (f & EMU_PAD_NORTH ? AMIGA_JOY_YELLOW : 0) |
+            (f & EMU_PAD_LB ? AMIGA_JOY_REVERSE : 0) | (f & EMU_PAD_RB ? AMIGA_JOY_FORWARD : 0) |
+            (f & EMU_PAD_START ? AMIGA_JOY_PLAY : 0);
+        joystick_update();
+        return;
+    }
     s_joy_gamepads[pad] = (uint8_t)((p->buttons & EMU_PAD_UP ? AMIGA_JOY_UP : 0) |
                                     (p->buttons & EMU_PAD_DOWN ? AMIGA_JOY_DOWN : 0) |
                                     (p->buttons & EMU_PAD_LEFT ? AMIGA_JOY_LEFT : 0) |
@@ -262,8 +331,14 @@ static void gamepad(int pad, const emu_pad_t *p)
 
 static bool joystick_key(uint8_t usage, bool pressed)
 {
-    uint8_t b = 0;
-    switch (usage) {
+    uint16_t b = 0;
+    if (s_cfg.model == AMIGA_CD32 && usage >= 0x54 && usage <= 0x58) {
+        static const uint16_t extra[] = { AMIGA_JOY_REVERSE, AMIGA_JOY_FORWARD, AMIGA_JOY_YELLOW,
+                                          AMIGA_JOY_GREEN, AMIGA_JOY_PLAY };
+        b = extra[usage - 0x54];
+    } else if (s_cfg.model == AMIGA_CD32 && usage == 0x63) {
+        b = AMIGA_JOY_FIRE2;
+    } else switch (usage) {
     case 0x4F: case 0x5E: b = AMIGA_JOY_RIGHT; break;
     case 0x50: case 0x5C: b = AMIGA_JOY_LEFT; break;
     case 0x51: case 0x5A: b = AMIGA_JOY_DOWN; break;
@@ -356,7 +431,7 @@ static void touchpad(int dx, int dy, uint8_t buttons)
 
 enum { CHOICE_MODEL, CHOICE_CPU, CHOICE_KICK, CHOICE_CHIP, CHOICE_SLOW, CHOICE_FAST, CHOICE_Z3, CHOICE_VIDEO, CHOICES };
 
-static const char *const model_names[] = { "A500", "A2000", "A600", "A1200", "A3000", "A4000", "" };
+static const char *const model_names[] = { "A500", "A2000", "A600", "A1200", "A3000", "A4000", "CD32", "CDTV", "" };
 static const char *const cpu_names_68000[] = { "68000\n7 MHz", "" };
 static const char *const cpu_names_a1200[] = { "68EC020\n14 MHz", "" };
 static const char *const cpu_names_a3000[] = { "68030 25 MHz\n+ 68882 FPU", "68030 16 MHz\n+ 68881 FPU", "" };
@@ -365,6 +440,9 @@ static const char *const kick_names_a500[] = { "1.2", "1.3", "2.04", "3.1", "ARO
 static const uint8_t kicks_a500[] = { KICK_12, KICK_13, KICK_204, KICK_31, KICK_AROS };
 static const char *const kick_names_a600[] = { "2.05", "3.1", "AROS", "" };
 static const uint8_t kicks_a600[] = { KICK_205, KICK_31, KICK_AROS };
+static const char *const kick_names_cd32[] = { "3.1", "" };
+static const char *const kick_names_cdtv[] = { "1.3", "" };
+static const char *const chip_names_cdtv[] = { "1 MB", "" };
 static const char *const kick_names_a1200[] = { "3.0", "3.1", "AROS", "" };
 static const uint8_t kicks_a1200[] = { KICK_30, KICK_31_A1200, KICK_AROS };
 static const char *const kick_names_a3000[] = { "2.04", "3.1", "AROS", "" };
@@ -394,7 +472,7 @@ static const char *const video_names[] = { "PAL\n50 Hz", "NTSC\n60 Hz", "" };
 /* Models without trapdoor slow RAM: A600, A1200, A3000, A4000 */
 static bool gayle_model(void)
 {
-    return settings.model == AMIGA_A600 || settings.model == AMIGA_A1200 ||
+    return settings.model >= AMIGA_CD32 || settings.model == AMIGA_A600 || settings.model == AMIGA_A1200 ||
            settings.model == AMIGA_A3000 || settings.model == AMIGA_A4000;
 }
 
@@ -410,7 +488,7 @@ static int model_get(void)
 
 static void model_set(int i)
 {
-    if (i >= AMIGA_A500 && i <= AMIGA_A4000 && i != settings.model) {
+    if (i >= AMIGA_A500 && i <= AMIGA_CDTV && i != settings.model) {
         settings_model_defaults(i);
         settings_save();
     }
@@ -419,7 +497,10 @@ static void model_set(int i)
 /* The model's Kickstarts, the setup row's buttons in order */
 static const uint8_t *kicks(int *n)
 {
+    static const uint8_t cd32[] = { KICK_CD32 }, cdtv[] = { KICK_CDTV };
     switch (settings.model) {
+    case AMIGA_CD32: *n = 1; return cd32;
+    case AMIGA_CDTV: *n = 1; return cdtv;
     case AMIGA_A600:
         *n = sizeof(kicks_a600);
         return kicks_a600;
@@ -444,6 +525,10 @@ static const uint16_t *chips(int *n)
     if (settings.model == AMIGA_A3000) {
         *n = 2;
         return chip_sizes + 1;
+    }
+    if (settings.model >= AMIGA_CD32) {
+        *n = 1;
+        return chip_sizes + (settings.model == AMIGA_CD32 ? 2 : 1);
     }
     *n = settings.model == AMIGA_A600 ? 3 : (settings.model == AMIGA_A1200 || settings.model == AMIGA_A4000) ? 1 : 2;
     return (settings.model == AMIGA_A1200 || settings.model == AMIGA_A4000) ? chip_sizes + 2 : chip_sizes;
@@ -589,17 +674,22 @@ static const char *const *choice_names(int i)
 {
     switch (i) {
     case CHOICE_CPU:
+        if (settings.model == AMIGA_CD32) return cpu_names_a1200;
         return settings.model == AMIGA_A1200   ? cpu_names_a1200
                : settings.model == AMIGA_A3000 ? cpu_names_a3000
                : settings.model == AMIGA_A4000 ? cpu_names_a4000
                                                : cpu_names_68000;
     case CHOICE_KICK:
+        if (settings.model == AMIGA_CD32) return kick_names_cd32;
+        if (settings.model == AMIGA_CDTV) return kick_names_cdtv;
         return settings.model == AMIGA_A600    ? kick_names_a600
                : settings.model == AMIGA_A1200 ? kick_names_a1200
                : settings.model == AMIGA_A3000 ? kick_names_a3000
                : settings.model == AMIGA_A4000 ? kick_names_a4000
                                                : kick_names_a500;
     case CHOICE_CHIP:
+        if (settings.model == AMIGA_CD32) return chip_names_a1200;
+        if (settings.model == AMIGA_CDTV) return chip_names_cdtv;
         return settings.model == AMIGA_A600    ? chip_names_a600
                : settings.model == AMIGA_A1200 ? chip_names_a1200
                : settings.model == AMIGA_A3000 ? chip_names_a3000
@@ -620,10 +710,11 @@ static const char *const *choice_names(int i)
  * (HDF: our hard disk board with 1.3 and 2.04; with 2.05 and 3.1 Gayle's
  * IDE takes DH0:, the board DH1:) ---- */
 
-#define DRIVES          (AMIGA_FLOPPIES + AMIGA_HARD_DISKS)
+#define CD_DRIVE        (AMIGA_FLOPPIES + AMIGA_HARD_DISKS)
+#define DRIVES          (CD_DRIVE + 1)
 
-static const char *const extensions[] = { ".adf", ".rp9", ".hdf", NULL };
-static const char *const drive_names[DRIVES] = { "DF0:", "DF1:", "DH0:", "DH1:" };
+static const char *const extensions[] = { ".adf", ".rp9", ".hdf", ".iso", ".bin", ".cue", NULL };
+static const char *const drive_names[DRIVES] = { "DF0:", "DF1:", "DH0:", "DH1:", "CD0:" };
 /* (hard disks in whole cylinders of 16 x 63 blocks) */
 #define HD_MB(n)        ((uint32_t)(n) * 1048576u / 516096u * 516096u)
 static const disks_size_t sizes[] = {
@@ -642,6 +733,8 @@ static bool has_ext(const char *name, const char *ext)
 /* Hard disk images (and RP9s with one) for DH0:, the rest for the floppies */
 static bool disk_accepts(int drive, const char *name)
 {
+    bool cd = has_ext(name, ".iso") || has_ext(name, ".bin") || has_ext(name, ".cue");
+    if (cd || drive == CD_DRIVE) return cd && drive == CD_DRIVE;
     bool hd = drive >= AMIGA_FLOPPIES;
     if (has_ext(name, ".rp9")) {
         char path[1400];
@@ -653,8 +746,7 @@ static bool disk_accepts(int drive, const char *name)
 
 static bool disk_takes_blank(int drive)
 {
-    (void)drive;
-    return true;
+    return drive != CD_DRIVE;
 }
 
 static uint32_t disk_default_size(int drive)
@@ -675,6 +767,7 @@ static bool s_has_wants[AMIGA_FLOPPIES + AMIGA_HARD_DISKS];
 
 static bool disk_insert(int drive, const char *path)
 {
+    if (drive == CD_DRIVE) return amiga_cd_insert(path);
     bool ok = drive >= AMIGA_FLOPPIES ? amiga_hd_insert(drive - AMIGA_FLOPPIES, path)
                                       : amiga_floppy_insert(drive, path);
     s_has_wants[drive] = ok && (drive == 0 || drive == AMIGA_FLOPPIES) && has_ext(path, ".rp9") &&
@@ -693,6 +786,7 @@ static bool disk_shared(int drive, int other, const char *path)
 
 static void disk_eject(int drive)
 {
+    if (drive == CD_DRIVE) { amiga_cd_eject(); return; }
     s_has_wants[drive] = false;
     if (drive >= AMIGA_FLOPPIES) {
         amiga_hd_eject(drive - AMIGA_FLOPPIES);
@@ -730,6 +824,7 @@ static const char *ram_text(char *buf, size_t len, int kb)
  */
 static const char *disk_offer(int drive)
 {
+    if (drive == CD_DRIVE) return NULL;
     static char text[AMIGA_FLOPPIES + AMIGA_HARD_DISKS][160];
     const amiga_rp9_machine_t *w = &s_wants[drive];
     if (!s_has_wants[drive] || (settings.model == w->model && settings.kick == kick_for(w->model, w->kickstart) &&
@@ -757,6 +852,7 @@ static const char *disk_offer(int drive)
 /* The settings the package names (the caller restarts the machine) */
 static void disk_take_offer(int drive)
 {
+    if (drive == CD_DRIVE) return;
     const amiga_rp9_machine_t *w = &s_wants[drive];
     if (!s_has_wants[drive]) {
         return;
@@ -784,11 +880,13 @@ static void disk_take_offer(int drive)
 
 static const char *disk_path(int drive)
 {
+    if (drive == CD_DRIVE) return amiga_cd_path();
     return drive >= AMIGA_FLOPPIES ? amiga_hd_path(drive - AMIGA_FLOPPIES) : amiga_floppy_path(drive);
 }
 
 static bool disk_write_protected(int drive)
 {
+    if (drive == CD_DRIVE) return true;
     return drive >= AMIGA_FLOPPIES ? amiga_hd_write_protected(drive - AMIGA_FLOPPIES)
                                    : amiga_floppy_write_protected(drive);
 }
@@ -821,7 +919,7 @@ static void disk_removed(const char *path)
 static const disks_config_t disks = {
     .folder = "amiga",
     .extensions = extensions,
-    .description = "Disk images (.ADF, .HDF) and Amiga Forever games (.RP9)",
+    .description = "Disks (.ADF, .HDF), CD images (.ISO, .BIN, .CUE) and games (.RP9)",
     .title = "Disks",
     .button = "Disks",
     .nvs_namespace = "amifloppy",
@@ -831,7 +929,7 @@ static const disks_config_t disks = {
     .new_extension = ".adf",
     .sizes = sizes,
     .size_count = sizeof(sizes) / sizeof(sizes[0]),
-    .max_upload = 256ull * 1024 * 1024,
+    .max_upload = 900ull * 1024 * 1024,
     .insert = disk_insert,
     .eject = disk_eject,
     .path = disk_path,
@@ -857,6 +955,8 @@ static void every_second(void);
 
 static void shutdown(void)
 {
+    amiga_cd_eject();
+    save_nv(NULL);
     every_second();             /* the clock's offset */
     amiga_floppy_flush();
 }
@@ -866,6 +966,7 @@ static void shutdown(void)
  */
 static void every_second(void)
 {
+    if (amiga_console_dirty(AMIGA_CD32) || amiga_console_dirty(AMIGA_CDTV)) emu_paused(save_nv, NULL);
     if (s_rtc_dirty) {
         s_rtc_dirty = false;
         settings_save_rtc(s_rtc_offset);
@@ -883,7 +984,7 @@ static void every_second(void)
 
 /* ---- Status ---- */
 
-static const char *const models[] = { "Amiga 500", "Amiga 2000", "Amiga 600", "Amiga 1200", "Amiga 3000", "Amiga 4000" };
+static const char *const models[] = { "Amiga 500", "Amiga 2000", "Amiga 600", "Amiga 1200", "Amiga 3000", "Amiga 4000", "Amiga CD32", "Commodore CDTV" };
 
 /* A register's set bits by the HRM's names ("PORTS, VERTB"), the names of
  * bits 0-14
@@ -935,7 +1036,7 @@ static void status_rows(emu_json_t *j)
     char text[400];
     amiga_chips_t c;
     amiga_get_chips(&c);
-    bool aga = s_cfg.model == AMIGA_A1200 || s_cfg.model == AMIGA_A4000;
+    bool aga = s_cfg.model == AMIGA_A1200 || s_cfg.model == AMIGA_CD32 || s_cfg.model == AMIGA_A4000;
 
     /* System: the CPU and its clock (the crystal's: PAL 28.37516 MHz, NTSC 28.63636), RAM */
     int n;
@@ -1245,6 +1346,10 @@ static void status(emu_json_t *j, int section)
             emu_json_drive_space(j, drive_names[AMIGA_FLOPPIES + h], name, amiga_hd_write_protected(h), hs.light == h,
                                  hs.reads[h], hs.writes[h], name ? text : NULL, free_bytes, size);
         }
+        snprintf(text, sizeof(text), "%u tracks, audio %s, sector %u", amiga_cd_tracks(),
+                 amiga_cd_state(), amiga_cd_position());
+        emu_json_drive(j, drive_names[CD_DRIVE], disks_name(CD_DRIVE), true,
+                       !strcmp(amiga_cd_state(), "playing"), amiga_cd_reads(), 0, amiga_cd_path() ? text : NULL);
         return;
     }
     if (section == EMU_STATUS_ROWS) {
@@ -1261,6 +1366,37 @@ static void console_info(char *buf, size_t len)
     snprintf(buf, len, "frames %lu PC $%06lX SR %04X INTENA %04X INTREQ %04X DMACON %04X%s",
              (unsigned long)st.frames, (unsigned long)st.pc, st.sr, st.intena, st.intreq, st.dmacon,
              st.halted ? " halted" : "");
+    if (s_cfg.model == AMIGA_CD32 && len) {
+        size_t used = strlen(buf);
+        snprintf(buf + used, len - used, " pad %03X", __atomic_load_n(&s_pad_state, __ATOMIC_RELAXED));
+    }
+    if (amiga_cd_path() && len) {
+        size_t used = strlen(buf);
+        snprintf(buf + used, len - used, " CD sectors %lu tracks %u audio %s LBA %u",
+                 (unsigned long)amiga_cd_reads(), amiga_cd_tracks(), amiga_cd_state(), amiga_cd_position());
+    }
+}
+
+static void cd_command(void *arg)
+{
+    const char *cmd = arg;
+    unsigned n;
+    char extra;
+    bool ok = true;
+    if (s_cfg.model < AMIGA_CD32 || !amiga_cd_path()) {
+        emu_console_printf("Insert a CD in a CD32 or CDTV first.\n");
+        return;
+    }
+    if (sscanf(cmd, "play %u %c", &n, &extra) == 1) ok = amiga_cd_play(n);
+    else if (sscanf(cmd, "seek %u %c", &n, &extra) == 1) ok = amiga_cd_seek(n);
+    else if (!strcmp(cmd, "pause")) amiga_cd_pause(true);
+    else if (!strcmp(cmd, "resume")) amiga_cd_pause(false);
+    else if (!strcmp(cmd, "stop")) amiga_cd_stop();
+    else {
+        emu_console_printf("cd play <track> | seek <LBA> | pause | resume | stop\n");
+        return;
+    }
+    if (!ok) emu_console_printf("Invalid audio track or sector.\n");
 }
 
 /*   k <hex>            tap Amiga key <hex> (e.g. 44 Return, 40 Space)
@@ -1275,6 +1411,10 @@ static void console_info(char *buf, size_t len)
  */
 static bool console_command(const char *line)
 {
+    if (!strncmp(line, "cd ", 3)) {
+        if (!emu_paused(cd_command, (void *)(line + 3))) emu_console_printf("Machine busy.\n");
+        return true;
+    }
     switch (line[0]) {
     case 'k': {
         unsigned code = strtoul(line + 1, NULL, 16);
@@ -1320,12 +1460,12 @@ static bool console_command(const char *line)
         return true;
     }
     case 'j':
-        amiga_joystick((uint8_t)strtoul(line + 1, NULL, 16));
+        amiga_joystick((uint16_t)strtoul(line + 1, NULL, 16));
         return true;
     case 'R': {
         int model = 0, kick = 0, chip = 0, slow = -1, fast = -1;
         int n = sscanf(line + 1, "%d %d %d %d %d", &model, &kick, &chip, &slow, &fast);
-        if (n >= 2 && model >= AMIGA_A500 && model <= AMIGA_A4000 && settings_kick_ok(model, kick)) {
+        if (n >= 2 && model >= AMIGA_A500 && model <= AMIGA_CDTV && settings_kick_ok(model, kick)) {
             settings_model_defaults(model);
             settings.kick = (uint8_t)kick;
             if (n >= 3 && settings_chip_ok(model, chip)) {
@@ -1374,6 +1514,7 @@ static const emu_machine_t machine = {
     .hid_mouse = hid_mouse,
     .touchpad = touchpad,
     .gamepad = gamepad,
+    .gamepad_keys = pad_keys,
     .choices = choices,
     .choice_count = CHOICES,
     .choice_names = choice_names,

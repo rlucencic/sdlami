@@ -11,6 +11,8 @@ settings_t settings;
 
 bool settings_kick_ok(int model, int kick)
 {
+    if (model == AMIGA_CD32) return kick == KICK_CD32;
+    if (model == AMIGA_CDTV) return kick == KICK_CDTV;
     if (model == AMIGA_A600) {
         return kick == KICK_205 || kick == KICK_31 || kick == KICK_AROS;
     }
@@ -28,7 +30,8 @@ bool settings_kick_ok(int model, int kick)
 
 bool settings_chip_ok(int model, int kb)
 {
-    if (model == AMIGA_A1200 || model == AMIGA_A4000) {
+    if (model == AMIGA_CDTV) return kb == 1024;
+    if (model == AMIGA_A1200 || model == AMIGA_CD32 || model == AMIGA_A4000) {
         return kb == 2048;
     }
     if (model == AMIGA_A3000) {
@@ -39,7 +42,7 @@ bool settings_chip_ok(int model, int kb)
 
 bool settings_slow_ok(int model, int kb)
 {
-    return kb == 0 || (kb == 512 && model != AMIGA_A600 && model != AMIGA_A1200 &&
+    return kb == 0 || (kb == 512 && model < AMIGA_CD32 && model != AMIGA_A600 && model != AMIGA_A1200 &&
                        model != AMIGA_A3000 && model != AMIGA_A4000);
 }
 
@@ -65,6 +68,12 @@ void settings_model_defaults(int model)
     settings.z3_mb = 0;
     settings.cpu = 0;
     switch (model) {
+    case AMIGA_CD32:
+    case AMIGA_CDTV:
+        settings.kick = model == AMIGA_CD32 ? KICK_CD32 : KICK_CDTV;
+        settings.chip_kb = model == AMIGA_CD32 ? 2048 : 1024;
+        settings.slow_kb = settings.fast_kb = 0;
+        break;
     case AMIGA_A2000:
         settings.kick = KICK_13;
         settings.chip_kb = 1024;
@@ -115,7 +124,7 @@ void settings_load(void)
     }
     uint8_t u8;
     uint16_t u16;
-    if (nvs_get_u8(h, "model", &u8) == ESP_OK && u8 <= AMIGA_A4000) {
+    if (nvs_get_u8(h, "model", &u8) == ESP_OK && u8 <= AMIGA_CDTV) {
         settings_model_defaults(u8);
     }
     if (nvs_get_u8(h, "kick", &u8) == ESP_OK && settings_kick_ok(settings.model, u8)) {
