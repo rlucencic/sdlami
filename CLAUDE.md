@@ -13,7 +13,7 @@ project is the glue.
 | Path | What |
 |---|---|
 | `src/main.c` | The Amiga as an `emu_machine_t`: esp32ami's `main/main.c` through `../sdlemu/tools/port_glue.py` and `port_finish.py`, then by hand: the memory by `malloc()` (16-byte aligned), the ROM message, the Tab5 panel's width for super-hires frames (`BOARD_LCD_H_RES` 1280: shown one to one there, the same shape here), the web script built in, `shutdown()` saves the clock's offset and writes the floppies back, the core's host-build watch hook a no-op |
-| `src/settings.c` | esp32ami's, over `emu/nvs.h` (section `ami`) |
+| `src/settings.c` | esp32ami's, over `emu/nvs.h` (section `ami`); since 2026-12-23 `before_2000` too (the setup screen's Clock year row, the core's `rtc_before_2000`: the clock shows the last year before 2000 with this year's calendar, for Amix; sdlami's own, as esp32ami has no A3000 to run Amix on) |
 | `src/rom_store.c` | A file in `~/sdlemu/amiga/roms/` (`emu_rom_dir()`) of the Kickstart's size and version (AROS's by "AROS ROM"/"AROS EXT"), any name |
 | `CMakeLists.txt` | `sdlemu_embed()` builds in esp32ami's `main/web/amifiles.js` |
 | `TODO.md` | The desktop's own list (esp32ami's `TODO.md` is the core's and the boards'): the A3000 and A4000 (2026-12-19) |

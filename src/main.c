@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 #include <unistd.h>
 #include "emu/log.h"
 #include "emu/console.h"
@@ -185,6 +186,7 @@ static bool start(void)
     s_cfg.kickstart_size = size;
     s_cfg.rtc_offset = s_rtc_offset;
     s_cfg.rtc_changed = rtc_changed;
+    s_cfg.rtc_before_2000 = settings.before_2000;
     if (!load_nv(settings.model)) {
         emu_set_message("Cannot read console save memory. Check the file size and permissions.");
         return false;
@@ -429,7 +431,7 @@ static void touchpad(int dx, int dy, uint8_t buttons)
 
 /* ---- Setup screen choices ---- */
 
-enum { CHOICE_MODEL, CHOICE_CPU, CHOICE_KICK, CHOICE_CHIP, CHOICE_SLOW, CHOICE_FAST, CHOICE_Z3, CHOICE_VIDEO, CHOICES };
+enum { CHOICE_MODEL, CHOICE_CPU, CHOICE_KICK, CHOICE_CHIP, CHOICE_SLOW, CHOICE_FAST, CHOICE_Z3, CHOICE_VIDEO, CHOICE_CLOCK, CHOICES };
 
 static const char *const model_names[] = { "A500", "A2000", "A600", "A1200", "A3000", "A4000", "CD32", "CDTV", "" };
 static const char *const cpu_names_68000[] = { "68000\n7 MHz", "" };
@@ -468,6 +470,13 @@ static const char *const z3_names_none[] = { "None", "" };
 static const char *const z3_names_a3000[] = { "None", "16 MB", "32 MB", "64 MB", "" };
 static const uint8_t z3_sizes_a3000[] = { 0, 16, 32, 64 };
 static const char *const video_names[] = { "PAL\n50 Hz", "NTSC\n60 Hz", "" };
+/* The clock's year: the year now, or the last one before 2000 with its
+ * calendar (the core's rtc_before_2000: 2026 as 1998) for systems that
+ * take no later year (Amix: "date: bad conversion" at boot). The buttons'
+ * second lines name the years (clock_names())
+ */
+static char s_clock_now[24], s_clock_before[24];
+static const char *s_clock_names[] = { s_clock_now, s_clock_before, "" };
 
 /* Models without trapdoor slow RAM: A600, A1200, A3000, A4000 */
 static bool gayle_model(void)
@@ -645,6 +654,30 @@ static void cpu_set(int i)
     }
 }
 
+static const char *const *clock_names(void)
+{
+    time_t t = time(NULL) + (time_t)s_rtc_offset;
+    struct tm tm;
+    int y = localtime_r(&t, &tm) ? tm.tm_year + 1900 : 2000;
+    int before = y >= 2000 ? y - 28 * ((y - 2000) / 28 + 1) : y;
+    snprintf(s_clock_now, sizeof(s_clock_now), "The year now\n%d", y);
+    snprintf(s_clock_before, sizeof(s_clock_before), "Before 2000\n%d", before);
+    return s_clock_names;
+}
+
+static int clock_get(void)
+{
+    return settings.before_2000;
+}
+
+static void clock_set(int i)
+{
+    if (i == 0 || i == 1) {
+        settings.before_2000 = (uint8_t)i;
+        settings_save();
+    }
+}
+
 static int video_get(void)
 {
     return settings.ntsc;
@@ -667,6 +700,7 @@ static const emu_choice_t choices[CHOICES] = {
     { "Fast RAM", fast_names, fast_get, fast_set, false },
     { "Z3 Fast RAM", z3_names_none, z3_get, z3_set, false },
     { "Video", video_names, video_get, video_set, false },
+    { "Clock year", s_clock_names, clock_get, clock_set, false },
 };
 
 /* The Kickstart and memory rows follow the model */
@@ -701,6 +735,8 @@ static const char *const *choice_names(int i)
         return cpu32_model() ? fast_names_a3000 : fast_names;
     case CHOICE_Z3:
         return cpu32_model() ? z3_names_a3000 : z3_names_none;
+    case CHOICE_CLOCK:
+        return clock_names();
     default:
         return NULL;
     }
@@ -1316,8 +1352,9 @@ static void status_rows(emu_json_t *j)
         n += snprintf(text + n, sizeof(text) - n, "%sSuperDMAC + WD33C93A SCSI at $DD0000; Ramsey $%02X, Fat Gary",
                       n ? "; " : "", c.ramsey_rev);
     }
-    snprintf(text + n, sizeof(text) - n, "%s clock (%s) at $DC0000", n ? "; the" : "The",
-             s_cfg.model == AMIGA_A3000 || s_cfg.model == AMIGA_A4000 ? "RP5C01A" : "MSM6242B");
+    snprintf(text + n, sizeof(text) - n, "%s clock (%s) at $DC0000%s", n ? "; the" : "The",
+             s_cfg.model == AMIGA_A3000 || s_cfg.model == AMIGA_A4000 ? "RP5C01A" : "MSM6242B",
+             s_cfg.rtc_before_2000 ? ", its years from 2000 shown before 2000 (28 years back)" : "");
     emu_json_row(j, "Expansions", text);
 }
 

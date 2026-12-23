@@ -117,6 +117,7 @@ void settings_load(void)
 {
     settings_model_defaults(AMIGA_A500);
     settings.ntsc = 0;
+    settings.before_2000 = 0;
 
     nvs_handle_t h;
     if (nvs_open(NAMESPACE, NVS_READONLY, &h) != ESP_OK) {
@@ -147,6 +148,9 @@ void settings_load(void)
     }
     if (nvs_get_u8(h, "ntsc", &u8) == ESP_OK && u8 <= 1) {
         settings.ntsc = u8;
+    }
+    if (nvs_get_u8(h, "before_2000", &u8) == ESP_OK && u8 <= 1) {
+        settings.before_2000 = u8;
     }
     nvs_close(h);
 }
@@ -187,6 +191,7 @@ void settings_save(void)
     nvs_set_u8(h, "z3_mb", settings.z3_mb);
     nvs_set_u8(h, "cpu", settings.cpu);
     nvs_set_u8(h, "ntsc", settings.ntsc);
+    nvs_set_u8(h, "before_2000", settings.before_2000);
     nvs_commit(h);
     nvs_close(h);
 }

@@ -162,7 +162,7 @@ Drive timing and command support are approximate.
 - **A window** of its own on the Pi's desktop (X11 or Wayland), resizable, full screen
   with Ctrl+Alt+F; the picture in the machine's shape, smoothly scaled
 - **Setup screen** in the window, first thing at start and any time with Ctrl+Alt+M:
-  model, Kickstart, chip, slow and fast RAM, video, the sound's volume, the drives and their images (insert, eject, new
+  model, Kickstart, chip, slow and fast RAM, video, the clock's year, the sound's volume, the drives and their images (insert, eject, new
   blank ones), Start / Back / Restart, Reset
 - **The Pi's keyboard and mouse**: keys by position, as the boards' Bluetooth keyboards;
   a click in the window gives the mouse to the machine, Ctrl+Alt+G takes it back
@@ -225,6 +225,7 @@ free.
 | Use a joystick | A gamepad (the d-pad or the left stick, A fire, B the second button; Start Return, Back Space), or F12: the cursor keys and the keypad the joystick in port 2, Alt fire |
 | Play an Amiga Forever game | Its `.rp9` into DF0: (into DH0: if it has a hard disk); the same package again: its next disk |
 | Make a blank disk | Web page: **New blank disk** (880 KB, or a 20, 50 or 100 MB hard disk to format on the Amiga) |
+| Run Amix (Amiga UNIX 2.03) | The A3000 with its disk in DH0:, and the setup screen's **Clock year** on **Before 2000**: Amix takes no year from 2000 (`date: bad conversion` at boot), so the clock shows the last year before 2000 with the same calendar (1998 for 2026). For its local time, once as root: `echo :CET >/etc/clkzone` (your zone, as in `/etc/TIMEZONE`); Amix reads the clock as GMT without it |
 
 Images live in `~/sdlemu/amiga/`, settings in `~/.config/sdlemu/settings.ini`; the
 inserted images are remembered across starts. `build/sdlami --help` lists the options.

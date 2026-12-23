@@ -33,6 +33,7 @@ typedef struct {
     uint8_t z3_mb;          /* 0, 16, 32, 64: Zorro III fast RAM (A3000/A4000) */
     uint8_t cpu;            /* A3000: 0 25 MHz + 68882, 1 16 MHz + 68881; A4000: 0 68040, 1 68EC030 */
     uint8_t ntsc;
+    uint8_t before_2000;    /* 1: the clock shows years from 2000 before 2000, same calendar (Amix) */
 } settings_t;
 
 extern settings_t settings;

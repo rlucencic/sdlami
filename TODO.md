@@ -61,9 +61,14 @@ and AROS, the same machines as on the boards.
      Musashi's 68030 (accesses over a page's end, PC-relative faults as
      data faults, instruction faults' stages, a table walk's limit, the
      ATC's write protection: esp32emu's CLAUDE.md), the WD33C93A's 85h
-     after 16h by EDI, the tape's QIC-02 sense bytes. What's left: Amix
-     takes no year past 1999 (`date: bad conversion` at boot: the clock
-     chip says 2026; 1998 has 2026's calendar); the archive.org tape's
+     after 16h by EDI, the tape's QIC-02 sense bytes. Amix takes no year
+     past 1999 (`date: bad conversion` at boot): since 2026-12-23 the
+     setup screen's Clock year row has **Before 2000**, the clock showing
+     the last year before 2000 with this year's calendar (1998 for 2026;
+     the core's `rtc_before_2000`, esp32ami's CLAUDE.md), and Amix boots
+     with the clock's date (checked in sdlami and the host build;
+     `/etc/clkzone` set to `:CET` gives the host's hour, GMT otherwise).
+     What's left: the archive.org tape's
      gnusrc (file 25) is cut short, so it is left out; 2.1 needs its own
      tape (the 2.1 floppies install the 2.03 tape's system, kernel and
      all, and 2.1p2a wants a 2.1 kernel); the A4000 can't run it (Amix
