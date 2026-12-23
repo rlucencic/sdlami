@@ -713,7 +713,7 @@ static const char *const *choice_names(int i)
 #define CD_DRIVE        (AMIGA_FLOPPIES + AMIGA_HARD_DISKS)
 #define DRIVES          (CD_DRIVE + 1)
 
-static const char *const extensions[] = { ".adf", ".rp9", ".hdf", ".iso", ".bin", ".cue", NULL };
+static const char *const extensions[] = { ".adf", ".rp9", ".hdf", ".iso", ".bin", ".cue", ".tap", NULL };
 static const char *const drive_names[DRIVES] = { "DF0:", "DF1:", "DH0:", "DH1:", "CD0:" };
 /* (hard disks in whole cylinders of 16 x 63 blocks) */
 #define HD_MB(n)        ((uint32_t)(n) * 1048576u / 516096u * 516096u)
@@ -730,10 +730,13 @@ static bool has_ext(const char *name, const char *ext)
     return n > e && strcasecmp(name + n - e, ext) == 0;
 }
 
-/* Hard disk images (and RP9s with one) for DH0:, the rest for the floppies */
+/* Hard disk images (and RP9s with one) for DH0:, the rest for the floppies;
+ * CD0: takes CD images, and on the A3000 a tape (.tap: the SCSI tape drive,
+ * Amix's installation tape)
+ */
 static bool disk_accepts(int drive, const char *name)
 {
-    bool cd = has_ext(name, ".iso") || has_ext(name, ".bin") || has_ext(name, ".cue");
+    bool cd = has_ext(name, ".iso") || has_ext(name, ".bin") || has_ext(name, ".cue") || has_ext(name, ".tap");
     if (cd || drive == CD_DRIVE) return cd && drive == CD_DRIVE;
     bool hd = drive >= AMIGA_FLOPPIES;
     if (has_ext(name, ".rp9")) {
@@ -767,7 +770,11 @@ static bool s_has_wants[AMIGA_FLOPPIES + AMIGA_HARD_DISKS];
 
 static bool disk_insert(int drive, const char *path)
 {
-    if (drive == CD_DRIVE) return amiga_cd_insert(path);
+    if (drive == CD_DRIVE) {
+        amiga_cd_eject();
+        amiga_tape_eject();
+        return has_ext(path, ".tap") ? amiga_tape_insert(path) : amiga_cd_insert(path);
+    }
     bool ok = drive >= AMIGA_FLOPPIES ? amiga_hd_insert(drive - AMIGA_FLOPPIES, path)
                                       : amiga_floppy_insert(drive, path);
     s_has_wants[drive] = ok && (drive == 0 || drive == AMIGA_FLOPPIES) && has_ext(path, ".rp9") &&
@@ -786,7 +793,11 @@ static bool disk_shared(int drive, int other, const char *path)
 
 static void disk_eject(int drive)
 {
-    if (drive == CD_DRIVE) { amiga_cd_eject(); return; }
+    if (drive == CD_DRIVE) {
+        amiga_cd_eject();
+        amiga_tape_eject();
+        return;
+    }
     s_has_wants[drive] = false;
     if (drive >= AMIGA_FLOPPIES) {
         amiga_hd_eject(drive - AMIGA_FLOPPIES);
@@ -919,7 +930,7 @@ static void disk_removed(const char *path)
 static const disks_config_t disks = {
     .folder = "amiga",
     .extensions = extensions,
-    .description = "Disks (.ADF, .HDF), CD images (.ISO, .BIN, .CUE) and games (.RP9)",
+    .description = "Disks (.ADF, .HDF), CD images (.ISO, .BIN, .CUE), games (.RP9) and A3000 tapes (.TAP)",
     .title = "Disks",
     .button = "Disks",
     .nvs_namespace = "amifloppy",
@@ -1345,6 +1356,11 @@ static void status(emu_json_t *j, int section)
             amiga_disk_space(AMIGA_FLOPPIES + h, &free_bytes, &size);
             emu_json_drive_space(j, drive_names[AMIGA_FLOPPIES + h], name, amiga_hd_write_protected(h), hs.light == h,
                                  hs.reads[h], hs.writes[h], name ? text : NULL, free_bytes, size);
+        }
+        if (amiga_tape_path()) {
+            snprintf(text, sizeof(text), "a tape in the SCSI tape drive (ID 4)");
+            emu_json_drive(j, drive_names[CD_DRIVE], disks_name(CD_DRIVE), true, false, amiga_tape_reads(), 0, text);
+            return;
         }
         snprintf(text, sizeof(text), "%u tracks, audio %s, sector %u", amiga_cd_tracks(),
                  amiga_cd_state(), amiga_cd_position());

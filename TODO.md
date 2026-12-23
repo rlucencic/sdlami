@@ -52,6 +52,22 @@ and AROS, the same machines as on the boards.
      `68040` MMU, `AGA ALICE - 2Meg`, `AGA LISA CHIP`, `Ramsey rev $F`,
      `Gary rev $90`, `CLOCK FOUND`), 80 MB total Fast RAM, and Pi 5 smoke
      test `a4000`.
+   - **Amix on the A3000 (2026-12-22/23, the user's request)**: Amiga
+     UNIX 2.03 installed from its two floppies and its tape onto a new
+     400 MB SCSI disk (root 367 MB ufs, swap 30 MB, boot 2 MB), booted
+     from it to `login:`. The tape is a SIMH .tap (esp32ami's
+     `tools/mktap.py` from archive.org's 27 files) in the SDMAC's new tape
+     drive at ID 4: CD0: takes a `.tap` on the A3000. On the way:
+     Musashi's 68030 (accesses over a page's end, PC-relative faults as
+     data faults, instruction faults' stages, a table walk's limit, the
+     ATC's write protection: esp32emu's CLAUDE.md), the WD33C93A's 85h
+     after 16h by EDI, the tape's QIC-02 sense bytes. What's left: Amix
+     takes no year past 1999 (`date: bad conversion` at boot: the clock
+     chip says 2026; 1998 has 2026's calendar); the archive.org tape's
+     gnusrc (file 25) is cut short, so it is left out; 2.1 needs its own
+     tape (the 2.1 floppies install the 2.03 tape's system, kernel and
+     all, and 2.1p2a wants a 2.1 kernel); the A4000 can't run it (Amix
+     knows the A3000's and A2091's SCSI and the 68030 alone).
    - **A4000 demo RP9 survey done (2026-12-19)**: wired `a-3000`/`a-4000`
      and Z3 RAM in `rp9.c` and `sdlami`, and added 68040 `PFLUSH`/`PFLUSHA`/
      `PTEST` (`$F500-$F57F`) in Musashi's `m68k_op_1111()` (fixing the
