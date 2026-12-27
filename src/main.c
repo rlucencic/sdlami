@@ -475,7 +475,7 @@ static const char *const video_names[] = { "PAL\n50 Hz", "NTSC\n60 Hz", "" };
  * take no later year (Amix: "date: bad conversion" at boot). The buttons'
  * second lines name the years (clock_names())
  */
-static char s_clock_now[24], s_clock_before[24];
+static char s_clock_now[32], s_clock_before[32];
 static const char *s_clock_names[] = { s_clock_now, s_clock_before, "" };
 
 /* Models without trapdoor slow RAM: A600, A1200, A3000, A4000 */
