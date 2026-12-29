@@ -286,7 +286,11 @@ static const uint8_t usage_to_amiga[0x68] = {
     [0x5F] = K(0x3D), [0x60] = K(0x3E), [0x61] = K(0x3F),                       /* keypad 7 8 9 */
     [0x62] = K(0x0F),       /* keypad 0 */
     [0x63] = K(0x3C),       /* keypad . */
+#ifdef __APPLE__
+    [0x64] = K(0x00),       /* Apple ISO ` ~ (left of Z) */
+#else
     [0x64] = K(0x30),       /* non-US \ (the ISO key left of Z) */
+#endif
     [0x67] = K(0x5B),       /* keypad = -> keypad ) */
 };
 
