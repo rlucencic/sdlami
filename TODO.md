@@ -83,3 +83,10 @@ and AROS, the same machines as on the boards.
      *Alien 2*, *Silkcut*, *Ocean Machine*, *Perfect Circle*, *Magia*,
      *Aphrodisiae*, *Concrete*, *Nexus 7*, *Tribute*), and the remainder
      completing cleanly back to Workbench during the warp window.
+
+## Roadmap (2026-12-30)
+
+- [ ] Add IPF (SPS) floppy image support.
+- [ ] Add serial and MIDI over TCP.
+- [ ] Add RTG / Picasso96 graphics card for A3000/A4000 high-res Workbench.
+- [ ] Verify untested DMS compression modes (quick, medium, deep, heavy 1).
