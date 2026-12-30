@@ -814,7 +814,7 @@ static const char *const *choice_names(int i)
 #define CD_DRIVE        (AMIGA_FLOPPIES + AMIGA_HARD_DISKS)
 #define DRIVES          (CD_DRIVE + 1)
 
-static const char *const extensions[] = { ".adf", ".rp9", ".hdf", ".iso", ".bin", ".cue", ".tap", NULL };
+static const char *const extensions[] = { ".adf", ".ipf", ".rp9", ".hdf", ".iso", ".bin", ".cue", ".tap", NULL };
 static const char *const drive_names[DRIVES] = { "DF0:", "DF1:", "DH0:", "DH1:", "CD0:" };
 /* (hard disks in whole cylinders of 16 x 63 blocks) */
 #define HD_MB(n)        ((uint32_t)(n) * 1048576u / 516096u * 516096u)

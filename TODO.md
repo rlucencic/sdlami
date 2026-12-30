@@ -86,7 +86,7 @@ and AROS, the same machines as on the boards.
 
 ## Roadmap (2026-12-30)
 
-- [ ] Add IPF (SPS) floppy image support.
+- [x] Add IPF (SPS) floppy image support. (Done 2026-12-30: CAPS/SPS IPF chunk & block-stream decoder converting directly into `UAE-1ADF` raw MFM tracks in `esp32ami/floppy.c`; `.ipf` extension in `sdlami`.)
 - [x] Add serial over TCP (`SERDAT`/`SERDATR` + `INT_RBF` in `esp32ami`, TCP `127.0.0.1:2330` in `sdlami`, done 2026-12-30).
 - [x] Add MIDI over TCP. (Done 2026-12-30: Paula serial port bridged to TCP `127.0.0.1:2334` for MIDI alongside `127.0.0.1:2330` for serial in `sdlami`.)
 - [ ] Add RTG / Picasso96 graphics card for A3000/A4000 high-res Workbench.
