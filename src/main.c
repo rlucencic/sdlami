@@ -118,6 +118,7 @@ void ami_host_watch_hit(uint32_t addr, int bytes, uint32_t value)
 #define FAST_MAX        (8 * 1024 * 1024)
 #define MB_FAST_MAX     (16 * 1024 * 1024)
 #define Z3_FAST_MAX     (64 * 1024 * 1024)
+#define RTG_VRAM_SIZE   (4 * 1024 * 1024)
 
 static void reserve_memory(void)
 {
@@ -232,6 +233,14 @@ static bool start(void)
         s_cfg.cpu_mhz = (settings.model == AMIGA_A3000 && settings.cpu == 1) ? 16 : 25;
         s_cfg.fpu = settings.model == AMIGA_A3000 ? (settings.cpu == 1 ? 1 : 2) : 0;
         s_cfg.cpu_type = (settings.model == AMIGA_A4000 && settings.cpu == 1) ? 1 : 0;
+        if (settings.rtg) {
+            if (!s_cfg.rtg_vram) {
+                s_cfg.rtg_vram = calloc(1, RTG_VRAM_SIZE);
+            }
+        } else {
+            free(s_cfg.rtg_vram);
+            s_cfg.rtg_vram = NULL;
+        }
     } else {
         s_cfg.fast_size = settings.fast_kb * 1024u;
         s_cfg.mb_fast_size = 0;
@@ -239,6 +248,8 @@ static bool start(void)
         s_cfg.cpu_mhz = 0;
         s_cfg.fpu = 0;
         s_cfg.cpu_type = 0;
+        free(s_cfg.rtg_vram);
+        s_cfg.rtg_vram = NULL;
     }
     s_cfg.ecs = settings.model >= AMIGA_A600 || settings.chip_kb > 512 || settings.kick == KICK_204;
     s_cfg.ntsc = settings.ntsc;
@@ -275,6 +286,13 @@ static void screen_mode(emu_screen_t *mode)
     mode->width = amiga_screen_width();
     mode->height = amiga_screen_height();
     mode->hz = amiga_screen_hz();
+    if (amiga_rtg_active()) {
+        mode->src_w = mode->width;
+        mode->src_x = 0;
+        mode->view_w = mode->width;
+        mode->view_h = mode->height;
+        return;
+    }
     if (mode->width > AMIGA_SCREEN_WIDTH) {
         mode->src_w = mode->width - SHRES_FIRST < BOARD_LCD_H_RES ? mode->width - SHRES_FIRST : BOARD_LCD_H_RES;
         mode->src_x = SHRES_FIRST;
@@ -496,7 +514,7 @@ static void touchpad(int dx, int dy, uint8_t buttons)
 
 /* ---- Setup screen choices ---- */
 
-enum { CHOICE_MODEL, CHOICE_CPU, CHOICE_KICK, CHOICE_CHIP, CHOICE_SLOW, CHOICE_FAST, CHOICE_Z3, CHOICE_VIDEO, CHOICE_CLOCK, CHOICES };
+enum { CHOICE_MODEL, CHOICE_CPU, CHOICE_KICK, CHOICE_CHIP, CHOICE_SLOW, CHOICE_FAST, CHOICE_Z3, CHOICE_RTG, CHOICE_VIDEO, CHOICE_CLOCK, CHOICES };
 
 static const char *const model_names[] = { "A500", "A2000", "A600", "A1200", "A3000", "A4000", "CD32", "CDTV", "" };
 static const char *const cpu_names_68000[] = { "68000\n7 MHz", "" };
@@ -534,6 +552,8 @@ static const uint16_t fast_sizes_a3000[] = { 0, 2048, 4096, 8192, 16384 };
 static const char *const z3_names_none[] = { "None", "" };
 static const char *const z3_names_a3000[] = { "None", "16 MB", "32 MB", "64 MB", "" };
 static const uint8_t z3_sizes_a3000[] = { 0, 16, 32, 64 };
+static const char *const rtg_names_none[] = { "None", "" };
+static const char *const rtg_names_a3000[] = { "None", "Piccolo SD64\n4 MB Zorro III", "" };
 static const char *const video_names[] = { "PAL\n50 Hz", "NTSC\n60 Hz", "" };
 /* The clock's year: the year now, or the last one before 2000 with its
  * calendar (the core's rtc_before_2000: 2026 as 1998) for systems that
@@ -743,6 +763,19 @@ static void clock_set(int i)
     }
 }
 
+static int rtg_get(void)
+{
+    return cpu32_model() ? settings.rtg : 0;
+}
+
+static void rtg_set(int i)
+{
+    if (cpu32_model() && (i == 0 || i == 1)) {
+        settings.rtg = (uint8_t)i;
+        settings_save();
+    }
+}
+
 static int video_get(void)
 {
     return settings.ntsc;
@@ -764,6 +797,7 @@ static const emu_choice_t choices[CHOICES] = {
     { "Slow RAM", slow_names, slow_get, slow_set, false },
     { "Fast RAM", fast_names, fast_get, fast_set, false },
     { "Z3 Fast RAM", z3_names_none, z3_get, z3_set, false },
+    { "RTG Graphics", rtg_names_none, rtg_get, rtg_set, false },
     { "Video", video_names, video_get, video_set, false },
     { "Clock year", s_clock_names, clock_get, clock_set, false },
 };
@@ -800,6 +834,8 @@ static const char *const *choice_names(int i)
         return cpu32_model() ? fast_names_a3000 : fast_names;
     case CHOICE_Z3:
         return cpu32_model() ? z3_names_a3000 : z3_names_none;
+    case CHOICE_RTG:
+        return cpu32_model() ? rtg_names_a3000 : rtg_names_none;
     case CHOICE_CLOCK:
         return clock_names();
     default:
@@ -1416,6 +1452,16 @@ static void status_rows(emu_json_t *j)
     if (c.sdmac) {
         n += snprintf(text + n, sizeof(text) - n, "%sSuperDMAC + WD33C93A SCSI at $DD0000; Ramsey $%02X, Fat Gary",
                       n ? "; " : "", c.ramsey_rev);
+    }
+    if (c.rtg_vram_base || c.rtg_reg_base) {
+        int rw = 0, rh = 0, rb = 0;
+        if (amiga_rtg_mode(&rw, &rh, &rb)) {
+            n += snprintf(text + n, sizeof(text) - n, "%sPiccolo SD64 RTG (%dx%dx%d, VRAM $%08lX)",
+                          n ? "; " : "", rw, rh, rb, (unsigned long)c.rtg_vram_base);
+        } else {
+            n += snprintf(text + n, sizeof(text) - n, "%sPiccolo SD64 RTG (pass-through, VRAM $%08lX)",
+                          n ? "; " : "", (unsigned long)c.rtg_vram_base);
+        }
     }
     snprintf(text + n, sizeof(text) - n, "%s clock (%s) at $DC0000%s", n ? "; the" : "The",
              s_cfg.model == AMIGA_A3000 || s_cfg.model == AMIGA_A4000 ? "RP5C01A" : "MSM6242B",

@@ -67,6 +67,7 @@ void settings_model_defaults(int model)
     settings.model = (uint8_t)model;
     settings.z3_mb = 0;
     settings.cpu = 0;
+    settings.rtg = 0;
     switch (model) {
     case AMIGA_CD32:
     case AMIGA_CDTV:
@@ -152,6 +153,9 @@ void settings_load(void)
     if (nvs_get_u8(h, "before_2000", &u8) == ESP_OK && u8 <= 1) {
         settings.before_2000 = u8;
     }
+    if (nvs_get_u8(h, "rtg", &u8) == ESP_OK && (u8 == 0 || (u8 == 1 && (settings.model == AMIGA_A3000 || settings.model == AMIGA_A4000)))) {
+        settings.rtg = u8;
+    }
     nvs_close(h);
 }
 
@@ -192,6 +196,7 @@ void settings_save(void)
     nvs_set_u8(h, "cpu", settings.cpu);
     nvs_set_u8(h, "ntsc", settings.ntsc);
     nvs_set_u8(h, "before_2000", settings.before_2000);
+    nvs_set_u8(h, "rtg", settings.rtg);
     nvs_commit(h);
     nvs_close(h);
 }

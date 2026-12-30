@@ -89,5 +89,5 @@ and AROS, the same machines as on the boards.
 - [x] Add IPF (SPS) floppy image support. (Done 2026-12-30: CAPS/SPS IPF chunk & block-stream decoder converting directly into `UAE-1ADF` raw MFM tracks in `esp32ami/floppy.c`; `.ipf` extension in `sdlami`.)
 - [x] Add serial over TCP (`SERDAT`/`SERDATR` + `INT_RBF` in `esp32ami`, TCP `127.0.0.1:2330` in `sdlami`, done 2026-12-30).
 - [x] Add MIDI over TCP. (Done 2026-12-30: Paula serial port bridged to TCP `127.0.0.1:2334` for MIDI alongside `127.0.0.1:2330` for serial in `sdlami`.)
-- [ ] Add RTG / Picasso96 graphics card for A3000/A4000 high-res Workbench.
+- [x] Add RTG / Picasso96 graphics card for A3000/A4000 high-res Workbench. (Done 2026-12-30: Ingenieurbüro Helfrich Piccolo SD64 / Cirrus Logic CL-GD5434 4 MB Zorro III RTG card with Autoconfig RAM+Reg boards, 8/15/16/24/32bpp modes, 2D BitBLT engine, hardware cursor, and monitor switch in `esp32ami/rtg.c` + `sdlami`.)
 - [x] Verify untested DMS compression modes (quick, medium, deep, heavy 1). (Already validated in `esp32ami/docs/architecture.md#dms-compression-mode-validation-2026-11-23` against DiskMasher 1.01/1.11 and xDMS 1.3.2.)
