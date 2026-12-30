@@ -90,4 +90,4 @@ and AROS, the same machines as on the boards.
 - [x] Add serial over TCP (`SERDAT`/`SERDATR` + `INT_RBF` in `esp32ami`, TCP `127.0.0.1:2330` in `sdlami`, done 2026-12-30).
 - [x] Add MIDI over TCP. (Done 2026-12-30: Paula serial port bridged to TCP `127.0.0.1:2334` for MIDI alongside `127.0.0.1:2330` for serial in `sdlami`.)
 - [ ] Add RTG / Picasso96 graphics card for A3000/A4000 high-res Workbench.
-- [ ] Verify untested DMS compression modes (quick, medium, deep, heavy 1).
+- [x] Verify untested DMS compression modes (quick, medium, deep, heavy 1). (Already validated in `esp32ami/docs/architecture.md#dms-compression-mode-validation-2026-11-23` against DiskMasher 1.01/1.11 and xDMS 1.3.2.)
