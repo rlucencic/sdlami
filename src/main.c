@@ -19,6 +19,7 @@
 #include "emu/log.h"
 #include "emu/console.h"
 #include "emu/emu.h"
+#include "emu/net.h"
 #include "amifiles_js.h"
 #include "amiga.h"
 #include "rom_store.h"
@@ -29,6 +30,56 @@ static const char *TAG = "main";
 static amiga_config_t s_cfg;
 static uint8_t *s_kick_image, *s_ext_image;     /* the ROMs as loaded: amiga_init() swaps them into s_cfg's */
 static const char *s_kick_name;
+
+/* ---- Paula serial port over TCP on 127.0.0.1:2330 ---- */
+static emu_socket_t s_ser_listen = EMU_NO_SOCKET;
+static emu_socket_t s_ser_client = EMU_NO_SOCKET;
+
+static void serial_out(int ch)
+{
+    if (s_ser_client != EMU_NO_SOCKET) {
+        uint8_t b = (uint8_t)ch;
+        (void)emu_net_send(s_ser_client, &b, 1);
+    }
+}
+
+static void serial_poll(void)
+{
+    static bool opened;
+    if (!opened) {
+        opened = true;
+        emu_socket_t fd = emu_net_listen(false, 2330, 1);
+        if (fd != EMU_NO_SOCKET) {
+            emu_net_nonblocking(fd);
+            s_ser_listen = fd;
+        }
+    }
+    if (s_ser_listen != EMU_NO_SOCKET && s_ser_client == EMU_NO_SOCKET) {
+        emu_socket_t c = emu_net_accept(s_ser_listen);
+        if (c != EMU_NO_SOCKET) {
+            emu_net_nonblocking(c);
+            s_ser_client = c;
+        }
+    }
+    if (s_ser_client != EMU_NO_SOCKET) {
+        uint8_t buf[64];
+        int n = emu_net_recv(s_ser_client, buf, sizeof(buf));
+        if (n == 0 || n == -1) {
+            emu_net_close(s_ser_client);
+            s_ser_client = EMU_NO_SOCKET;
+        } else {
+            for (int i = 0; i < n; i++) {
+                amiga_serial_receive(buf[i]);
+            }
+        }
+    }
+}
+
+static void run_frame(void)
+{
+    serial_poll();
+    amiga_run_frame();
+}
 
 /* ---- The battery-backed clock: its offset kept in NVS, from core 0 ---- */
 
@@ -187,6 +238,7 @@ static bool start(void)
     s_cfg.rtc_offset = s_rtc_offset;
     s_cfg.rtc_changed = rtc_changed;
     s_cfg.rtc_before_2000 = settings.before_2000;
+    s_cfg.serial = serial_out;
     if (!load_nv(settings.model)) {
         emu_set_message("Cannot read console save memory. Check the file size and permissions.");
         return false;
@@ -1558,7 +1610,7 @@ static const emu_machine_t machine = {
     .reserve_memory = reserve_memory,
     .start = start,
     .reset = amiga_reset,
-    .run_frame = amiga_run_frame,
+    .run_frame = run_frame,
     .halted = halted,
     .screen_mode = screen_mode,
     .screen_signature = amiga_screen_signature,
