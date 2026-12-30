@@ -31,45 +31,54 @@ static amiga_config_t s_cfg;
 static uint8_t *s_kick_image, *s_ext_image;     /* the ROMs as loaded: amiga_init() swaps them into s_cfg's */
 static const char *s_kick_name;
 
-/* ---- Paula serial port over TCP on 127.0.0.1:2330 ---- */
-static emu_socket_t s_ser_listen = EMU_NO_SOCKET;
-static emu_socket_t s_ser_client = EMU_NO_SOCKET;
+/* ---- Paula serial port over TCP: 127.0.0.1:2330 (Serial) and 127.0.0.1:2334 (MIDI) ---- */
+static struct {
+    emu_socket_t listen, client;
+    uint16_t port;
+    bool opened;
+} s_ser_tcp[2] = {
+    { EMU_NO_SOCKET, EMU_NO_SOCKET, 2330, false },
+    { EMU_NO_SOCKET, EMU_NO_SOCKET, 2334, false },
+};
 
 static void serial_out(int ch)
 {
-    if (s_ser_client != EMU_NO_SOCKET) {
-        uint8_t b = (uint8_t)ch;
-        (void)emu_net_send(s_ser_client, &b, 1);
+    uint8_t b = (uint8_t)ch;
+    for (int i = 0; i < 2; i++) {
+        if (s_ser_tcp[i].client != EMU_NO_SOCKET) {
+            (void)emu_net_send(s_ser_tcp[i].client, &b, 1);
+        }
     }
 }
 
 static void serial_poll(void)
 {
-    static bool opened;
-    if (!opened) {
-        opened = true;
-        emu_socket_t fd = emu_net_listen(false, 2330, 1);
-        if (fd != EMU_NO_SOCKET) {
-            emu_net_nonblocking(fd);
-            s_ser_listen = fd;
+    for (int i = 0; i < 2; i++) {
+        if (!s_ser_tcp[i].opened) {
+            s_ser_tcp[i].opened = true;
+            emu_socket_t fd = emu_net_listen(false, s_ser_tcp[i].port, 1);
+            if (fd != EMU_NO_SOCKET) {
+                emu_net_nonblocking(fd);
+                s_ser_tcp[i].listen = fd;
+            }
         }
-    }
-    if (s_ser_listen != EMU_NO_SOCKET && s_ser_client == EMU_NO_SOCKET) {
-        emu_socket_t c = emu_net_accept(s_ser_listen);
-        if (c != EMU_NO_SOCKET) {
-            emu_net_nonblocking(c);
-            s_ser_client = c;
+        if (s_ser_tcp[i].listen != EMU_NO_SOCKET && s_ser_tcp[i].client == EMU_NO_SOCKET) {
+            emu_socket_t c = emu_net_accept(s_ser_tcp[i].listen);
+            if (c != EMU_NO_SOCKET) {
+                emu_net_nonblocking(c);
+                s_ser_tcp[i].client = c;
+            }
         }
-    }
-    if (s_ser_client != EMU_NO_SOCKET) {
-        uint8_t buf[64];
-        int n = emu_net_recv(s_ser_client, buf, sizeof(buf));
-        if (n == 0 || n == -1) {
-            emu_net_close(s_ser_client);
-            s_ser_client = EMU_NO_SOCKET;
-        } else {
-            for (int i = 0; i < n; i++) {
-                amiga_serial_receive(buf[i]);
+        if (s_ser_tcp[i].client != EMU_NO_SOCKET) {
+            uint8_t buf[64];
+            int n = emu_net_recv(s_ser_tcp[i].client, buf, sizeof(buf));
+            if (n == 0 || n == -1) {
+                emu_net_close(s_ser_tcp[i].client);
+                s_ser_tcp[i].client = EMU_NO_SOCKET;
+            } else {
+                for (int k = 0; k < n; k++) {
+                    amiga_serial_receive(buf[k]);
+                }
             }
         }
     }
